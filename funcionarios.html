@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="theme-color" content="#1B4332">
+<title>Funcionarios públicos</title>
+<style>
+/* VOICE: tablero de vigilancia ciudadana, sobrio; alerta, no acusación.
+   IDEA: hoja técnica de un instrumento que mide la contratación en vivo.
+   PICTURE: valor contratado por mes y barras por departamento, filtros arriba.
+   COLOUR and TYPE: cobalto #1240e0, blanco, negro, zonas #eef2ff; rojo solo para alertas. Space Grotesk + Inter.
+   LAYOUT: franja de título, filtros, KPIs, gráficas en rejilla, tablas; pestaña de ficha por persona. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8eaf2);--mut:light-dark(#555,#9aa0b4);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#d6dcf0,#25304f);--co:#1240e0;--co2:light-dark(#1240e0,#6d8cff);--al:light-dark(#c0141c,#ff5a5f);--ok:light-dark(#1d6b3a,#5fd38d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--co);color:#fff;padding:16px max(4vw,16px) 0}
+h1{font:600 clamp(22px,3vw,34px)/1.05 'Space Grotesk',sans-serif;margin:0 0 4px;text-wrap:balance}
+header p{margin:0 0 10px;opacity:.9;font-size:14px}
+nav{display:flex;gap:4px}
+nav button{background:transparent;color:#fff;border:0;border-bottom:3px solid transparent;border-radius:0;font-weight:600;min-height:44px;padding:0 14px;cursor:pointer;font:600 15px Inter,sans-serif}
+nav button[aria-selected=true]{border-bottom-color:#fff}
+.band{padding:18px max(4vw,16px);max-width:1320px;margin:0 auto}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+input,select,button{font:16px Inter,sans-serif;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+button{background:var(--co);color:#fff;border:0;font-weight:600;cursor:pointer}
+button.sec{background:var(--zone);color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid #ff9f1a;outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+.kpi{background:var(--zone);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font:600 clamp(20px,2.2vw,26px)/1.15 'Space Grotesk',sans-serif;overflow-wrap:anywhere}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.al b{color:var(--al)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--zone);border-radius:8px;padding:14px 16px}
+.card h2{font:600 18px/1.25 'Space Grotesk',sans-serif;margin:0 0 4px}
+.card p.sub{margin:0 0 10px;font-size:13px;color:var(--mut)}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;cursor:pointer;background:none;border:0;color:inherit;padding:0;min-height:28px;text-align:left;font-weight:400}
+.bar i{display:block;height:14px;background:var(--co2);border-radius:2px}
+.bar em{font-style:normal;color:var(--mut);font-size:13px;white-space:nowrap}
+.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n{text-align:right;white-space:nowrap}
+tr.flag td{background:light-dark(#fff0f0,#2a1015)}
+.al{color:var(--al);font-weight:600}
+.mut{color:var(--mut);font-size:13px}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;width:0;background:var(--al);transition:width .3s}
+a{color:var(--co2)}
+a.doc{cursor:pointer}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:13px;margin:2px 4px 2px 0;border:1px solid currentColor}
+#f{display:flex;flex-wrap:wrap;gap:8px}#q{flex:1 1 280px}
+.fgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
+@media(max-width:900px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+#net{position:relative;min-height:380px;background:var(--bg);border:1px solid var(--line);border-radius:8px}#net>svg{position:absolute;inset:0;width:100%;height:100%}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:600;min-height:32px}
+.cand button{margin:4px 6px 4px 0;font-size:14px;min-height:36px}
+.ficha{background:var(--zone);border-radius:8px;padding:16px}.ficha h2{font:600 20px/1.2 'Space Grotesk',sans-serif;margin:0 0 8px}
+@media(max-width:600px){table{font-size:13px}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+.liveonly{}.snap .liveonly{display:none!important}.snaponly{display:none}.snap .snaponly{display:block}
+.aviso{background:var(--zone);border-left:4px solid var(--co2);padding:10px 14px;margin:0 0 14px;font-size:14px;border-radius:0 8px 8px 0}
+
+nav a{color:#fff;text-decoration:none;border-bottom:3px solid transparent;font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;display:flex;align-items:center}nav a[aria-current=page]{border-bottom-color:#fff}
+header{padding-bottom:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.tag{font-size:12px;border-radius:4px;padding:1px 6px;background:var(--zone);border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.tag.r{color:var(--ok);border-color:currentColor}.tag.i{color:var(--al);border-color:currentColor}
+.mem{font-size:13px;color:var(--mut)}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mut);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:middle}
+footer{padding:18px max(4vw,16px);font-size:13px;color:var(--mut);max-width:1320px;margin:0 auto}
+/* Marca LabCCP: verde bosque #1B4332, verde claro #6BB442, blanco */
+:root{--bg:light-dark(#fff,#0c1a14);--ink:light-dark(#10231a,#e6efe9);--mut:light-dark(#4d5f55,#9db3a6);--zone:light-dark(#eef5ee,#13271e);--line:light-dark(#d3e2d6,#27443a);--co:#1B4332;--co2:light-dark(#1B4332,#6BB442);--ac:#6BB442}
+header{border-bottom:4px solid var(--ac);padding-top:14px}
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 10px;text-decoration:none}
+.brand img{display:block}
+button{background:light-dark(#1B4332,#6BB442);color:light-dark(#fff,#0c1a14)}
+nav button{background:transparent;color:#fff}
+.bar{background:none;color:inherit}
+.bar i{background:var(--ac)}
+nav a[aria-current=page],nav button[aria-selected=true]{border-bottom-color:var(--ac)}
+.aviso{border-left-color:var(--ac)}
+nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-size:14px;padding:0 11px}
+.sec{font:600 22px/1.2 'Space Grotesk',sans-serif;margin:8px 0 4px}.h3{font:600 15px Inter,sans-serif;margin:8px 0}</style>
+</head>
+<body>
+<header>
+<a class="brand" href="./" aria-label="LabCCP, inicio"><img src="labccp-simbolo.png" alt="" height="40"><img src="labccp-texto.png" alt="LabCCP" height="26"></a>
+<h1>Funcionarios públicos</h1>
+<p>Quienes declararon como servidores públicos ante Función Pública desde el 28 de diciembre de 2020. Figurar aquí no es una señal de irregularidad.</p>
+<nav><a href="./">Tablero de contratación</a><a href="buscador.html">Buscador de redes</a><a href="entidades.html">Entidades públicas</a><a href="pep.html">Personas expuestas (PEP)</a><a href="financiadores.html">Financiadores de campaña</a><a href="relaciones.html">Relaciones</a><a href="funcionarios.html" aria-current="page">Funcionarios públicos</a></nav>
+</header>
+<style>button.sec{font:600 15px Inter,sans-serif;margin:0}#fbe .bar,#fbc .bar{grid-template-columns:minmax(0,17em) minmax(0,1fr) auto}@media(max-width:600px){#fbe .bar,#fbc .bar{grid-template-columns:minmax(0,11em) minmax(0,1fr) auto}}</style>
+<main class="band">
+<p class="mut" id="fcorte" role="status">Cargando la lista…</p>
+<div class="prog" id="fbar"><i></i></div>
+<div class="kpis" id="fk"></div>
+<form id="ff" class="filters" style="margin-top:14px">
+<label style="flex:2 1 260px">Nombre o cédula<input id="fn" autocomplete="off" placeholder="Ej.: María Rodríguez"></label>
+<label style="flex:2 1 220px">Entidad<input id="fe" autocomplete="off" placeholder="Ej.: Alcaldía de Pereira"></label>
+<label style="flex:1 1 180px">Cargo<input id="fc" autocomplete="off" placeholder="Ej.: secretario de despacho"></label>
+<label>Declaró en<select id="fy"><option value="">Cualquier año</option></select></label>
+<label>Tipo<select id="ft"><option value="">Todos</option><option value="s">Solo como servidor</option><option value="c">También como contratista</option><option value="r">Última declaración: retiro</option></select></label>
+<button type="submit">Buscar</button><button type="button" class="sec" id="fx">Limpiar</button>
+</form>
+<p id="fst" class="mut" role="status"></p>
+<div class="card"><h2 id="ftit">Funcionarios</h2><div class="scroll"><table id="ftab"></table></div>
+<div class="filters" id="fpag" style="margin-top:10px" hidden><button type="button" class="sec" id="fa">Anterior</button><button type="button" class="sec" id="fs">Siguiente</button><span class="mut" id="fpn" style="align-self:center"></span></div></div>
+<div class="grid2">
+<div class="card"><h2>Entidades con más personas</h2><p class="sub">Según los filtros. Toca una para verla.</p><div class="bars" id="fbe"></div></div>
+<div class="card"><h2>Cargos más frecuentes</h2><p class="sub">Según los filtros. Toca uno para verlo.</p><div class="bars" id="fbc"></div></div>
+</div>
+</main>
+<footer>
+<p>Fuente: declaraciones de la Ley 2013 de 2019, <a href="https://www.datos.gov.co/d/83qu-fqy5" target="_blank" rel="noopener">conjunto 83qu-fqy5</a> de Función Pública en datos.gov.co. La lista es una copia con la fecha de corte indicada arriba. La búsqueda por cédula y «Ver red» preguntan en vivo a datos.gov.co; esta página no guarda lo que consultas.</p>
+<p>Límites: no es la nómina completa del Estado, solo quienes declararon y marcaron que no eran contratistas. Esa casilla a veces se llena mal: la etiqueta «También contratista» avisa cuando la misma cédula declaró además como contratista. La lista también incluye a algunos particulares con funciones públicas, como notarios. Los años son los de las declaraciones, no los de ingreso o salida del cargo. Los homónimos son frecuentes: confirma siempre la identidad.</p>
+</footer>
+
+<script>
+{
+const API='https://www.datos.gov.co/resource/';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').replace(/\D/g,'').replace(/^0+/,'');
+const nn=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z ]/g,' ').replace(/\s+/g,' ').trim();
+const sim=(a,b)=>{const A=new Set(nn(a).split(' ').filter(t=>t.length>2)),B=new Set(nn(b).split(' ').filter(t=>t.length>2));if(!A.size||!B.size)return 0;let c=0;A.forEach(t=>B.has(t)&&c++);return c/Math.min(A.size,B.size)};
+const num=v=>(+v||0).toLocaleString('es-CO');
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const sq=s=>"'"+String(s).replace(/'/g,"''")+"'";
+async function soda(id,params){for(let i=0;;i++){const r=await fetch(API+id+'.json?'+new URLSearchParams(params));if(r.ok)return r.json();if(i<2&&(r.status===429||r.status>=500)){await wait(1500*(i+1));continue}throw new Error('HTTP '+r.status)}}
+const cap=s=>String(s||'').toLowerCase().replace(/(^|[\s(.'-])([a-záéíóúüñ])/g,(m,a,b)=>a+b.toUpperCase()).replace(/ (De|Del|La|Las|Los|El|Y|E|O|U|En|A|Para|Por|Con|Ante)(?= )/g,m=>m.toLowerCase()).replace(/ (I{2,3}|Iv|Vi{0,3})$/i,m=>m.toUpperCase());
+const PP=50,YEAR0=2020;let F=[],K=[],EK=[],CK=[],D={},cur=[],page=0,run=0;
+// línea: apellido1/apellido2/nombre1/nombre2 | banderas (1 retiro, 2 también contratista) | última fecha | entidad,cargo,años,declaraciones;...
+const jobs=l=>l.slice(l.lastIndexOf('|')+1).split(';').map(x=>{const [e,c,y,n]=x.split(',');return{e:e?parseInt(e,36):-1,c:c?parseInt(c,36):-1,a:YEAR0+ +y[0],z:YEAR0+ +y[1],n:+n||1}});
+const row=i=>{const p=F[i].split('|'),n=p[0].split('/');return{n,fl:+p[1]||0,f:`20${p[2].slice(0,2)}-${p[2].slice(2,4)}-${p[2].slice(4)}`,j:jobs(F[i])}};
+const nomb=n=>cap([n[0],n[1]].filter(Boolean).join(' ')+', '+[n[2],n[3]].filter(Boolean).join(' '));
+// como nn, pero conserva los números (Notaría 1, Juzgado 014)
+const nk=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+const toks=s=>nk(s).split(' ').filter(Boolean);
+const hit=(txt,ws)=>{const t=' '+txt;return ws.every(w=>t.includes(' '+w))};
+const setOf=(keys,q)=>{const ex=nk(q);let s=new Set();keys.forEach((k,i)=>{if(k===ex)s.add(i)});if(!s.size){const w=toks(q);keys.forEach((k,i)=>{if(hit(k,w))s.add(i)})}return s};
+const yrs=(a,z)=>a===z?String(a):a+' a '+z;
+const bars=(el,rows,attr)=>{const mx=Math.max(1,...rows.map(r=>r[1]));$(el).innerHTML=rows.map(r=>`<button type="button" class="bar" data-${attr}="${esc(r[0])}"><span title="${esc(r[0])}">${esc(cap(r[0]))}</span><i style="width:${Math.max(1,100*r[1]/mx)}%"></i><em>${num(r[1])}</em></button>`).join('')||'<p class="mut">Sin datos.</p>'};
+async function cargar(){
+ try{
+  const r=await fetch('funcionarios.json');if(!r.ok)throw new Error('HTTP '+r.status);
+  let txt;
+  if(r.body&&r.body.getReader){const rd=r.body.getReader(),ch=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('#fbar i').style.width=Math.min(98,got/10866011*100)+'%'}txt=await new Blob(ch).text()}else txt=await r.text();
+  D=JSON.parse(txt);F=D.filas.split('\n');D.filas='';
+  K=F.map(l=>nn(l.slice(0,l.indexOf('|')).replace(/\//g,' ')));EK=D.entidades.map(nk);CK=D.cargos.map(nk);
+  const [y,m,d]=D.corte.split('-');const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  $('#fcorte').textContent=`Declaraciones del 28 de diciembre de 2020 al ${+d} de ${MES[m-1]} de ${y}.`;$('#fbar').hidden=true;
+  for(let a=+y;a>=YEAR0;a--)$('#fy').add(new Option(a,a));
+  const solo=F.reduce((a,l)=>a+(+l.split('|')[1]&2?0:1),0);
+  const kp=(v,l)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+  $('#fk').innerHTML=kp(num(D.personas),'personas declararon como servidores')+kp(num(solo),'nunca declararon como contratistas')+kp(num(D.entidades.length),'entidades')+kp(num(D.declaraciones),'declaraciones');
+  filtrar();
+ }catch(e){$('#fbar').hidden=true;$('#fcorte').textContent='No se pudo cargar la lista ('+e.message+'). Recarga la página para intentar de nuevo.'}
+}
+async function filtrar(){
+ if(!F.length)return;const my=++run;
+ const q=$('#fn').value.trim(),y=+$('#fy').value,t=$('#ft').value,qe=$('#fe').value.trim(),qc=$('#fc').value.trim();
+ let ws=toks(q),only=null,msg='';
+ if(/\d/.test(q)){
+  const doc=norm(q);if(!/^[\d.\s,-]+$/.test(q)||doc.length<5){$('#fst').textContent='Escribe un nombre, o una cédula de al menos 5 dígitos.';return}
+  $('#fst').textContent='Consultando la cédula en datos.gov.co…';
+  try{
+   const L=await soda('83qu-fqy5',{'$select':'primer_apellido_declarante as a,segundo_apellido_declarante as b,primer_nombre_declarante as c,segundo_nombre_declarante as d,declarante_es_contratista as k,count(*) as n','$where':'numero_documento='+sq(doc),'$group':'a,b,c,d,k','$limit':100});
+   if(my!==run)return;
+   const no=L.filter(r=>r.k==='NO');only=new Set(no.map(r=>nn([r.a,r.b,r.c,r.d].filter(v=>v&&v!=='NO REGISTRA').join(' '))));ws=[];
+   msg=no.length?'Coincidencia por el nombre registrado con esa cédula. Si hay varias filas, pueden ser homónimos.':L.length?'Esa cédula solo aparece con declaraciones como contratista, por eso no está en esta lista.':'Esa cédula no aparece en las declaraciones publicadas en datos.gov.co.';
+  }catch(e){if(my===run)$('#fst').textContent='No respondió datos.gov.co ('+e.message+'). Intenta de nuevo o busca por nombre.';return}
+ }
+ const se=qe?setOf(EK,qe):null,sc=qc?setOf(CK,qc):null,deep=se||sc||y;const ce=new Map(),cc=new Map();cur=[];
+ for(let i=0;i<F.length;i++){
+  if(only?!only.has(K[i]):ws.length&&!hit(K[i],ws))continue;
+  const l=F[i],p=l.indexOf('|'),fl=+l[p+1]||0;
+  if(t==='s'&&fl&2||t==='c'&&!(fl&2)||t==='r'&&!(fl&1))continue;
+  let J=jobs(l);
+  if(deep){J=J.filter(j=>(!se||se.has(j.e))&&(!sc||sc.has(j.c))&&(!y||j.a<=y&&j.z>=y));if(!J.length)continue}
+  cur.push(i);
+  new Set(J.map(j=>j.e)).forEach(e=>e>=0&&ce.set(e,(ce.get(e)||0)+1));new Set(J.map(j=>j.c)).forEach(c=>c>=0&&cc.set(c,(cc.get(c)||0)+1));
+ }
+ const top=(m,n)=>[...m].sort((a,b)=>b[1]-a[1]).slice(0,12).map(([k,v])=>[n[k],v]);
+ bars('#fbe',top(ce,D.entidades),'e');bars('#fbc',top(cc,D.cargos),'c');
+ cur.m={se,sc,y};page=0;$('#fst').textContent=msg||(cur.length?'Da igual escribir con o sin tildes.':'Sin resultados. Prueba con menos palabras o quita un filtro.');pintar();
+}
+function pintar(){
+ const n=cur.length,P=Math.max(1,Math.ceil(n/PP)),m=cur.m;$('#ftit').textContent=`Funcionarios (${num(n)})`;
+ const lug=j=>`${esc(j.c<0?'Sin cargo registrado':cap(D.cargos[j.c]))}`,en=j=>esc(j.e<0?'Sin entidad registrada':cap(D.entidades[j.e]));
+ $('#ftab').innerHTML='<thead><tr><th>Nombre</th><th>Cargo</th><th>Entidad</th><th>Declaró</th><th></th></tr></thead><tbody>'+cur.slice(page*PP,page*PP+PP).map(i=>{const r=row(i);
+  // primero el puesto que cumple los filtros; los demás quedan plegados
+  let k=r.j.findIndex(j=>(!m.se||m.se.has(j.e))&&(!m.sc||m.sc.has(j.c))&&(!m.y||j.a<=m.y&&j.z>=m.y));if(k<0)k=0;const j=r.j[k],o=r.j.filter((_,x)=>x!==k);
+  return `<tr><td>${esc(nomb(r.n))}${r.fl&2?' <span class="tag" title="La misma cédula también declaró como contratista">También contratista</span>':''}${r.fl&1?` <span class="tag" title="Declaración del ${esc(r.f)}">Declaró retiro</span>`:''}</td><td>${lug(j)}</td><td>${en(j)}${o.length?`<details style="border:0;padding:2px 0"><summary class="mut">${o.length===1?'1 puesto más':o.length+' puestos más'}</summary>${o.map(x=>`<div class="mem">${lug(x)}, ${en(x)} (${yrs(x.a,x.z)})</div>`).join('')}</details>`:''}</td><td class="n">${yrs(j.a,j.z)}</td><td><button type="button" class="sec" data-i="${i}" style="min-height:36px;font-size:14px;white-space:nowrap">Ver red</button></td></tr>`}).join('')+'</tbody>';
+ $('#fpag').hidden=P<2;$('#fpn').textContent=`Página ${num(page+1)} de ${num(P)}`;$('#fa').disabled=!page;$('#fs').disabled=page>=P-1;
+}
+// «Ver red»: la lista no trae cédulas, así que se pide la de esa persona a la fuente oficial y se abre el buscador
+const cm=s=>s.replace(/[^A-Z ]/g,'_'); // la fuente mezcla tildes al derecho y al revés
+async function red(b){
+ const r=row(+b.dataset.i),t=b.textContent;b.disabled=true;b.textContent='Buscando…';
+ try{
+  const L=await soda('83qu-fqy5',{'$select':'numero_documento as d,segundo_apellido_declarante as b,segundo_nombre_declarante as s,nombre_entidad as e,count(*) as n','$where':`primer_apellido_declarante like ${sq(cm(r.n[0]))} and primer_nombre_declarante like ${sq(cm(r.n[2]))} and declarante_es_contratista='NO'`,'$group':'d,b,s,e','$limit':2000});
+  const ok=v=>v==='NO REGISTRA'?'':nn(v);const nm=L.filter(x=>ok(x.b)===nn(r.n[1]||'')&&ok(x.s)===nn(r.n[3]||''));
+  const es=new Set(r.j.filter(j=>j.e>=0).map(j=>EK[j.e]));const ids=a=>[...new Set(a.map(x=>x.d))];
+  let c=ids(nm.filter(x=>es.has(nk(x.e))||es.has(nk(x.e).replace(/ 1$/,''))));if(!c.length)c=ids(nm);
+  if(c.length===1){location.href='buscador.html#d='+encodeURIComponent(c[0]);return}
+  $('#fst').textContent=c.length?`Hay ${c.length} personas con ese nombre en la misma entidad. Usa el Buscador de redes con la cédula.`:'La fuente en vivo no devolvió a esa persona. Usa el Buscador de redes con la cédula.';
+ }catch(e){$('#fst').textContent='No respondió datos.gov.co ('+e.message+'). Intenta de nuevo.'}
+ b.disabled=false;b.textContent=t;$('#fst').scrollIntoView({block:'center'});
+}
+$('#ff').onsubmit=e=>{e.preventDefault();filtrar()};$('#fy').onchange=$('#ft').onchange=filtrar;
+$('#fx').onclick=()=>{$('#ff').reset();filtrar()};
+$('#fa').onclick=()=>{page--;pintar()};$('#fs').onclick=()=>{page++;pintar()};
+$('#ftab').onclick=e=>{const b=e.target.closest('button[data-i]');if(b)red(b)};
+$('#fbe').onclick=e=>{const b=e.target.closest('[data-e]');if(b){$('#fe').value=b.dataset.e;filtrar()}};
+$('#fbc').onclick=e=>{const b=e.target.closest('[data-c]');if(b){$('#fc').value=b.dataset.c;filtrar()}};
+const na=$('nav a[aria-current]');na.parentNode.scrollLeft=na.offsetLeft-20;
+cargar();
+
+}
+</script>
+</body>
+</html>
