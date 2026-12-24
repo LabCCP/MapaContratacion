@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="favicon.png">
+<meta name="theme-color" content="#1B4332">
+<title>Alertas de oferentes</title>
+<style>
+/* VOICE: tablero de vigilancia ciudadana, sobrio; alerta, no acusación.
+   IDEA: hoja técnica de un instrumento que mide la contratación en vivo.
+   PICTURE: valor contratado por mes y barras por departamento, filtros arriba.
+   COLOUR and TYPE: cobalto #1240e0, blanco, negro, zonas #eef2ff; rojo solo para alertas. Space Grotesk + Inter.
+   LAYOUT: franja de título, filtros, KPIs, gráficas en rejilla, tablas; pestaña de ficha por persona. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#111,#e8eaf2);--mut:light-dark(#555,#9aa0b4);--zone:light-dark(#eef2ff,#141a30);--line:light-dark(#d6dcf0,#25304f);--co:#1240e0;--co2:light-dark(#1240e0,#6d8cff);--al:light-dark(#c0141c,#ff5a5f);--ok:light-dark(#1d6b3a,#5fd38d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:var(--co);color:#fff;padding:16px max(4vw,16px) 0}
+h1{font:600 clamp(22px,3vw,34px)/1.05 'Space Grotesk',sans-serif;margin:0 0 4px;text-wrap:balance}
+header p{margin:0 0 10px;opacity:.9;font-size:14px}
+nav{display:flex;gap:4px}
+nav button{background:transparent;color:#fff;border:0;border-bottom:3px solid transparent;border-radius:0;font-weight:600;min-height:44px;padding:0 14px;cursor:pointer;font:600 15px Inter,sans-serif}
+nav button[aria-selected=true]{border-bottom-color:#fff}
+.band{padding:18px max(4vw,16px);max-width:1320px;margin:0 auto}
+.filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+label{font-size:13px;color:var(--mut);display:grid;gap:4px}
+input,select,button{font:16px Inter,sans-serif;min-height:44px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px}
+button{background:var(--co);color:#fff;border:0;font-weight:600;cursor:pointer}
+button.sec{background:var(--zone);color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid #ff9f1a;outline-offset:2px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+.kpi{background:var(--zone);border-radius:8px;padding:12px 14px}
+.kpi b{display:block;font:600 clamp(20px,2.2vw,26px)/1.15 'Space Grotesk',sans-serif;overflow-wrap:anywhere}
+.kpi span{font-size:13px;color:var(--mut)}
+.kpi.al b{color:var(--al)}
+.grid2{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:900px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--zone);border-radius:8px;padding:14px 16px}
+.card h2{font:600 18px/1.25 'Space Grotesk',sans-serif;margin:0 0 4px}
+.card p.sub{margin:0 0 10px;font-size:13px;color:var(--mut)}
+.fig{position:relative;min-height:260px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.bars{display:grid;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;cursor:pointer;background:none;border:0;color:inherit;padding:0;min-height:28px;text-align:left;font-weight:400}
+.bar i{display:block;height:14px;background:var(--co2);border-radius:2px}
+.bar em{font-style:normal;color:var(--mut);font-size:13px;white-space:nowrap}
+.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mut);font-weight:600}
+td.n{text-align:right;white-space:nowrap}
+tr.flag td{background:light-dark(#fff0f0,#2a1015)}
+.al{color:var(--al);font-weight:600}
+.mut{color:var(--mut);font-size:13px}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;width:0;background:var(--al);transition:width .3s}
+a{color:var(--co2)}
+a.doc{cursor:pointer}
+.badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:13px;margin:2px 4px 2px 0;border:1px solid currentColor}
+#f{display:flex;flex-wrap:wrap;gap:8px}#q{flex:1 1 280px}
+.fgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
+@media(max-width:900px){.fgrid{grid-template-columns:minmax(0,1fr)}}
+#net{position:relative;min-height:380px;background:var(--bg);border:1px solid var(--line);border-radius:8px}#net>svg{position:absolute;inset:0;width:100%;height:100%}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer;font-weight:600;min-height:32px}
+.cand button{margin:4px 6px 4px 0;font-size:14px;min-height:36px}
+.ficha{background:var(--zone);border-radius:8px;padding:16px}.ficha h2{font:600 20px/1.2 'Space Grotesk',sans-serif;margin:0 0 8px}
+@media(max-width:600px){table{font-size:13px}.bar{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}}
+@media(prefers-reduced-motion:reduce){.prog i{transition:none}}
+.liveonly{}.snap .liveonly{display:none!important}.snaponly{display:none}.snap .snaponly{display:block}
+.aviso{background:var(--zone);border-left:4px solid var(--co2);padding:10px 14px;margin:0 0 14px;font-size:14px;border-radius:0 8px 8px 0}
+
+nav a{color:#fff;text-decoration:none;border-bottom:3px solid transparent;font:600 15px Inter,sans-serif;min-height:44px;padding:0 14px;display:flex;align-items:center}nav a[aria-current=page]{border-bottom-color:#fff}
+header{padding-bottom:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.tag{font-size:12px;border-radius:4px;padding:1px 6px;background:var(--zone);border:1px solid var(--line);color:var(--mut);white-space:nowrap}
+.tag.r{color:var(--ok);border-color:currentColor}.tag.i{color:var(--al);border-color:currentColor}
+.mem{font-size:13px;color:var(--mut)}
+.leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mut);margin-top:6px}
+.leg i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:middle}
+footer{padding:18px max(4vw,16px);font-size:13px;color:var(--mut);max-width:1320px;margin:0 auto}
+/* Marca LabCCP: verde bosque #1B4332, verde claro #6BB442, blanco */
+:root{--bg:light-dark(#fff,#0c1a14);--ink:light-dark(#10231a,#e6efe9);--mut:light-dark(#4d5f55,#9db3a6);--zone:light-dark(#eef5ee,#13271e);--line:light-dark(#d3e2d6,#27443a);--co:#1B4332;--co2:light-dark(#1B4332,#6BB442);--ac:#6BB442}
+header{border-bottom:4px solid var(--ac);padding-top:14px}
+.brand{display:flex;align-items:center;gap:10px;margin:0 0 10px;text-decoration:none}
+.brand img{display:block}
+button{background:light-dark(#1B4332,#6BB442);color:light-dark(#fff,#0c1a14)}
+nav button{background:transparent;color:#fff}
+.bar{background:none;color:inherit}
+.bar i{background:var(--ac)}
+nav a[aria-current=page],nav button[aria-selected=true]{border-bottom-color:var(--ac)}
+.aviso{border-left-color:var(--ac)}
+nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-size:14px;padding:0 11px}
+.sec{font:600 22px/1.2 'Space Grotesk',sans-serif;margin:8px 0 4px}.h3{font:600 15px Inter,sans-serif;margin:8px 0}</style>
+</head>
+<body>
+<header>
+<a class="brand" href="./" aria-label="LabCCP, inicio"><img src="labccp-simbolo.png" alt="" height="40"><img src="labccp-texto.png" alt="LabCCP" height="26"></a>
+<h1>Alertas de oferentes</h1>
+<p>Quién se presentó a contratar con el Estado y tiene algo por verificar antes de que firme. Una alerta es una pregunta, no una acusación.</p>
+<nav><a href="./">Tablero de contratación</a><a href="alertas.html" aria-current="page">Alertas de oferentes</a><a href="buscador.html">Buscador de redes</a><a href="entidades.html">Entidades públicas</a><a href="pep.html">Personas expuestas (PEP)</a><a href="financiadores.html">Financiadores de campaña</a><a href="relaciones.html">Relaciones</a><a href="funcionarios.html">Funcionarios públicos</a></nav>
+</header>
+<style>
+button.sec{font:600 15px Inter,sans-serif;margin:0}
+.caso{border-top:1px solid var(--line);padding:18px 0}.caso:first-child{border-top:0;padding-top:6px}
+.caso h3{font:600 18px/1.3 'Space Grotesk',Inter,sans-serif;margin:0 0 4px}.caso>p{margin:4px 0;max-width:80ch}
+.meta{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px;color:var(--mut);margin:6px 0 10px}
+.of{padding:10px 0 2px 14px;border-left:3px solid var(--line);margin:10px 0}.of.A{border-left-color:var(--al)}
+.of b{overflow-wrap:anywhere}.of ul{margin:6px 0;padding-left:18px}.of li{margin:5px 0;max-width:80ch}.of details{border:0;padding:2px 0}
+.niv{font-size:12px;font-weight:600;border-radius:4px;padding:2px 7px;border:1px solid var(--line);white-space:nowrap}.niv.A{color:var(--al);border-color:currentColor}
+.vivo{font-weight:600}.vivo:empty{display:none}.exp dt{font-weight:600;margin-top:10px}.exp dd{margin:2px 0 0;max-width:80ch}
+</style>
+<main class="band">
+<p class="mut" id="fcorte" role="status">Cargando las alertas…</p>
+<p class="aviso" id="viejo" hidden></p>
+<div class="kpis" id="fk"></div>
+<form id="ff" class="filters" style="margin-top:14px">
+<label style="flex:2 1 260px">Oferente, documento, entidad u objeto<input id="fn" autocomplete="off" placeholder="Ej.: alcaldía de Popayán"></label>
+<label style="flex:1 1 200px">Señal<select id="fs"><option value="">Todas</option></select></label>
+<label>Nivel<select id="fl"><option value="">Todos</option><option value="A">Alta: puede impedir contratar o afectar la competencia</option><option value="M">Media: patrón de red o antecedente</option></select></label>
+<label style="flex:1 1 170px">Departamento<select id="fd"><option value="">Todos</option></select></label>
+<label>Ofertas abiertas en<select id="fp"><option value="30">El último mes</option><option value="0">Todas las que siguen sin contrato (90 días)</option></select></label>
+<button type="submit">Buscar</button><button type="button" class="sec" id="borrar">Borrar</button>
+</form>
+<p id="fst" class="mut" role="status"></p>
+<div class="card"><h2 id="ftit">Procesos con alerta</h2><div id="lista"></div>
+<div class="filters" id="fpag" style="margin-top:10px" hidden><button type="button" class="sec" id="fa">Anterior</button><button type="button" class="sec" id="fz">Siguiente</button><span class="mut" id="fpn" style="align-self:center"></span></div>
+<p style="margin-top:12px"><button type="button" class="sec" id="csv">Descargar esta lista (CSV)</button></p></div>
+<div class="card" id="csal" hidden><h2>Salieron de aquí porque ya hay contrato</h2><p class="sub">Firmado el contrato, la pregunta cambia: ya no es si puede contratar, sino cómo se contrató y cómo se ejecuta.</p><div class="scroll"><table id="tsal"></table></div></div>
+<div class="card exp"><h2>Qué significa cada señal</h2>
+<dl>
+<dt>Misma persona o empresa en ofertas rivales</dt><dd>Un integrante, titular o representante participa en dos ofertas del mismo proceso. Puede afectar la competencia. Si el proceso tiene lotes, puede ser válido.</dd>
+<dt>Aportó a la campaña de quien ganó</dt><dd>El artículo 8 de la Ley 80 de 1993 (numeral 1, literal k) impide contratar con el nivel de gobierno del candidato elegido a quien aportó más del 2 % del tope de gastos de esa campaña. No aplica a los contratos de prestación de servicios profesionales. El tope depende del censo electoral de cada municipio: es alerta alta cuando el monto supera el 2 % incluso con el tope más alto que podría tocarle a esa campaña, y media en los demás casos. Aun por debajo del 2 % se muestra, porque el vínculo importa.</dd>
+<dt>Es o fue servidor público</dt><dd>Un servidor público en ejercicio no puede contratar con el Estado (literal f). Quien fue directivo, asesor o ejecutivo de una entidad no puede contratar con ella durante el año siguiente a su retiro, y los exdirectivos tienen un límite de dos años en su mismo sector (numeral 2, literales a y f). Si el impedimento llega después de ofertar, la ley entiende que el proponente renuncia al proceso (artículo 9). Hay declaraciones mal diligenciadas: confirma el cargo y las fechas.</dd>
+<dt>Sanciones</dt><dd>Sanciones disciplinarias de la Procuraduría, y multas, cláusulas penales o caducidades de SECOP I y II. La caducidad y la destitución inhabilitan por cinco años (literales c y d). Una multa, por sí sola, no impide contratar. La fuente no avisa si un juez suspendió o anuló la sanción.</dd>
+<dt>Se repite con el mismo funcionario</dt><dd>Suma 10 o más contratos (5 si es persona natural) firmados o supervisados por alguien que hoy cumple ese papel en la entidad que compra. También se marca a quien es la única oferta conocida y ya firmó 5 o más contratos con esa entidad en dos años.</dd>
+<dt>El funcionario cambió de entidad</dt><dd>Tuvo 3 o más contratos con un funcionario en otra entidad, y ese funcionario trabaja ahora en la que compra.</dd>
+<dt>Compite con sus socios habituales</dt><dd>Rivales que han compartido 5 o más consorcios en cinco años, y al menos un tercio de los consorcios de uno de ellos. Es frecuente en obra pública y es legal; importa cuando se suma a otras señales.</dd>
+</dl></div>
+</main>
+<footer>
+<p>Fuentes, en datos.gov.co: <a href="https://www.datos.gov.co/d/wi7w-2nvm" target="_blank" rel="noopener">ofertas por proceso</a>, <a href="https://www.datos.gov.co/d/p6dx-8zbt" target="_blank" rel="noopener">procesos</a>, <a href="https://www.datos.gov.co/d/jbjy-vk9h" target="_blank" rel="noopener">contratos</a> y <a href="https://www.datos.gov.co/d/ceth-n4bn" target="_blank" rel="noopener">consorcios</a> de SECOP II; multas de SECOP <a href="https://www.datos.gov.co/d/4n4q-k399" target="_blank" rel="noopener">I</a> y <a href="https://www.datos.gov.co/d/it5q-hg94" target="_blank" rel="noopener">II</a>; <a href="https://www.datos.gov.co/d/iaeu-rcn6" target="_blank" rel="noopener">sanciones de la Procuraduría</a>; <a href="https://www.datos.gov.co/d/3qxn-uc22" target="_blank" rel="noopener">personas expuestas políticamente</a>. Se suman los aportes de campaña reportados al CNE y las declaraciones de servidores públicos que ya están en este sitio, con su propia fecha de corte.</p>
+<p>Límites: la lista se rehace cada día y depende de lo que publique SECOP II, que suele ir uno o dos días atrás. Solo cubre SECOP II y ofertas ya abiertas; las que siguen en reserva entran después. El cruce exige documento y nombre, salvo donde dice «Inferencia». La composición de los consorcios es la que hoy muestra SECOP. No se buscan parentescos, porque ninguna fuente abierta los publica. Un proceso desierto puede seguir aquí si la entidad no actualizó su estado.</p>
+<p id="correcciones"><b>¿Ves un error o quieres pedir una corrección?</b> Escribe a <a href="mailto:contacto@labccp.com">contacto@labccp.com</a> con el enlace de la página y el dato que se debe revisar.</p>
+</footer>
+
+<script>
+{
+const API='https://www.datos.gov.co/resource/';
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').replace(/\D/g,'').replace(/^0+/,'');
+const nn=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/[^A-Z ]/g,' ').replace(/\s+/g,' ').trim();
+const sim=(a,b)=>{const A=new Set(nn(a).split(' ').filter(t=>t.length>2)),B=new Set(nn(b).split(' ').filter(t=>t.length>2));if(!A.size||!B.size)return 0;let c=0;A.forEach(t=>B.has(t)&&c++);return c/Math.min(A.size,B.size)};
+const num=v=>(+v||0).toLocaleString('es-CO');
+const sq=s=>"'"+String(s).replace(/'/g,"''")+"'";
+const nk=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const largo=f=>{const [y,m,d]=f.split('-');return `${+d} de ${MES[m-1]} de ${y}`};
+const plata=v=>v>=1e6?'$'+num(Math.round(v/1e6))+' millones':'$'+num(v);
+const web=u=>/^https:\/\/[a-z.]*secop\.gov\.co\//i.test(u||'')?esc(u):'';
+const TIP={rivales:'Misma persona o empresa en ofertas rivales',campana:'Aportó a la campaña de quien ganó',funcionario:'Es o fue servidor público',sancion:'Sanciones',repite:'Se repite con el mismo funcionario o entidad',traslado:'El funcionario cambió de entidad',socios:'Compite con sus socios habituales'};
+const NIV={A:'Alerta alta',M:'Alerta media',C:'Contexto'};
+// la copia del día vive en una rama aparte del repositorio; la del sitio es el respaldo
+const FU=['https://raw.githubusercontent.com/LabCCP/MapaContratacion/datos-alertas/alertas.json','alertas.json'];
+const PP=15;let D=null,cur=[],page=0,run=0;
+async function trae(u){const c=new AbortController(),t=setTimeout(()=>c.abort(),15000);try{const r=await fetch(u,{signal:c.signal,cache:'no-cache'});if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(!Array.isArray(j.procesos))throw new Error('archivo incompleto');return j}finally{clearTimeout(t)}}
+async function cargar(){
+ let er;for(const u of FU){try{D=await trae(u);break}catch(e){er=e}}
+ if(!D){$('#fcorte').textContent='No se pudieron cargar las alertas ('+er.message+'). Recarga la página para intentar de nuevo.';return}
+ const h=new Date(D.hecho.replace('Z',':00Z')),R=D.revisados;
+ $('#fcorte').textContent=`Última revisión: ${h.toLocaleString('es-CO',{timeZone:'America/Bogota',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'})}, hora de Colombia. Incluye ofertas abiertas hasta el ${largo(D.corte)}.`;
+ const dias=Math.floor((Date.now()-h)/864e5);if(dias>=3){$('#viejo').hidden=false;$('#viejo').textContent=`Ojo: la revisión diaria no corre desde hace ${dias} días. Confirma el estado de cada proceso en SECOP II.`}
+ D.procesos.forEach(c=>{c.k0=nk([c.r,c.t,c.e,c.c,c.dep,...c.o.flatMap(o=>[o.n,o.d,...o.q.flatMap(q=>[q[0],q[1]])])].join(' '));c.l=c.o.some(o=>o.l==='A')?'A':'M'});
+ const lim=corte30(),U=D.procesos.filter(c=>c.f>=lim),kp=(v,l)=>`<div class="kpi"><b>${v}</b><span>${l}</span></div>`;
+ $('#fk').innerHTML=kp(num(R.procesos),'procesos sin contrato revisados en el último mes')+kp(num(R.ofertas),'ofertas revisadas')+kp(num(U.length),'procesos con alguna alerta')+kp(num(U.filter(c=>c.l==='A').length),'con alerta alta');
+ const T=new Set(D.procesos.flatMap(c=>c.o.flatMap(o=>o.s.filter(s=>s[1]!=='C').map(s=>s[0]))));Object.keys(TIP).forEach(k=>T.has(k)&&$('#fs').add(new Option(TIP[k],k)));
+ [...new Set(D.procesos.map(c=>c.dep))].filter(Boolean).sort((a,b)=>a.localeCompare(b,'es')).forEach(d=>$('#fd').add(new Option(d,d)));
+ if(D.salidas.length){$('#csal').hidden=false;$('#tsal').innerHTML='<thead><tr><th>Entidad</th><th>Proceso</th><th>Firmó</th><th>Contratista</th><th></th></tr></thead><tbody>'+D.salidas.map(s=>`<tr><td>${esc(s.e)}</td><td>${web(s.u)?`<a href="${web(s.u)}" target="_blank" rel="noopener">${esc(s.r)}</a>`:esc(s.r)}</td><td class="n">${esc(s.f)}</td><td>${esc(s.n)}</td><td>${s.g?'Tenía alerta':'No tenía alerta'}</td></tr>`).join('')+'</tbody>'}
+ const q=new URLSearchParams(location.hash.slice(1)).get('q');if(q){$('#fn').value=q;$('#fp').value='0'}
+ filtrar();
+}
+const corte30=()=>new Date(new Date(D.hecho.replace('Z',':00Z'))-(D.ventana*864e5+5*36e5)).toISOString().slice(0,10);
+function filtrar(){
+ if(!D)return;const t=$('#fn').value.trim(),dd=/^[\d.\s,-]+$/.test(t)?norm(t):'',ws=dd?[dd]:nk(t).split(' ').filter(Boolean),s=$('#fs').value,l=$('#fl').value,d=$('#fd').value,lim=$('#fp').value==='0'?'':corte30();
+ cur=D.procesos.filter(c=>c.f>=lim&&(!d||c.dep===d)&&ws.every(w=>(' '+c.k0).includes(' '+w))&&(s||l?c.o.some(o=>o.s.some(x=>x[1]!=='C'&&(!s||x[0]===s)&&(!l||x[1]===l))):true));
+ cur.sort((a,b)=>a.l<b.l?-1:a.l>b.l?1:a.f<b.f?1:a.f>b.f?-1:0);page=0;
+ $('#fst').textContent=cur.length?'Primero, las alertas altas; dentro de cada grupo, los más recientes.':'Sin resultados. Prueba con menos palabras, quita un filtro o amplía el período.';pintar();
+}
+const red=d=>d?` <a href="buscador.html#d=${esc(d)}">Ver red</a>`:'';
+const ced=d=>/^\d+$/.test(d)?(+d).toLocaleString('es-CO'):'';
+function oferta(o){return `<div class="of ${o.l}"><div><span class="niv ${o.l}">${NIV[o.l]}</span> <b>${esc(o.n)}</b>${o.d?` <span class="mut">${ced(o.d)}</span>`+red(o.d):''}${o.w?' <span class="tag">Adjudicatario</span>':''}</div><ul>${o.s.map(s=>`<li>${s[1]==='C'?'<span class="mut">Contexto: </span>':''}${esc(s[3])}${s[2]==='I'?' <span class="tag i">Inferencia</span>':''}</li>`).join('')}</ul>${o.q.length?`<details><summary class="mut">Quiénes integran el grupo (${o.q.length})</summary>${o.q.map(q=>`<div class="mem">${esc(q[0])}${q[2]?`, ${num(q[2])} %`:''}${q[1]?` · ${ced(q[1])}`+red(q[1]):''}</div>`).join('')}</details>`:''}</div>`}
+function pintar(){
+ const n=cur.length,P=Math.max(1,Math.ceil(n/PP)),L=cur.slice(page*PP,page*PP+PP);$('#ftit').textContent=`Procesos con alerta (${num(n)})`;
+ $('#lista').innerHTML=L.map(c=>{const a=c.o.slice(0,4),b=c.o.slice(4);return `<article class="caso"><h3>${esc(c.e)}</h3><p>${esc(c.t)}</p><div class="meta"><span>${esc(c.r)}</span><span>${esc(c.m)}</span>${c.b?`<span>${plata(c.b)}</span>`:''}<span>Ofertas abiertas el ${largo(c.f)}</span><span>${c.k===1?'1 oferente':num(c.k)+' oferentes'}</span><span>${c.a?'Adjudicado, sin contrato firmado':'Sin adjudicar'}</span>${web(c.u)?`<a href="${web(c.u)}" target="_blank" rel="noopener">Ver en SECOP II</a>`:''}</div><p class="vivo" data-p="${esc(c.id)}"></p>${a.map(oferta).join('')}${b.length?`<details><summary>${b.length===1?'1 oferente más con alerta':b.length+' oferentes más con alerta'}</summary>${b.map(oferta).join('')}</details>`:''}</article>`}).join('');
+ $('#fpag').hidden=P<2;$('#fpn').textContent=`Página ${num(page+1)} de ${num(P)}`;$('#fa').disabled=!page;$('#fz').disabled=page>=P-1;vivo(L.map(c=>c.id));
+}
+// al mostrar cada página se pregunta en vivo si alguno ya firmó contrato
+async function vivo(ids){
+ const my=++run;if(!ids.length)return;
+ try{const r=await fetch(API+'jbjy-vk9h.json?'+new URLSearchParams({'$select':'proceso_de_compra,min(fecha_de_firma) as f,min(proveedor_adjudicado) as n,count(*) as k','$where':'fecha_de_firma is not null and proceso_de_compra in('+ids.map(sq).join(',')+')','$group':'proceso_de_compra'}));if(!r.ok||my!==run)return;
+  (await r.json()).forEach(x=>{const e=[...document.querySelectorAll('.vivo')].find(e=>e.dataset.p===x.proceso_de_compra);if(e)e.textContent=`Ya hay contrato firmado desde el ${largo(x.f.slice(0,10))}${+x.k===1?', con '+x.n:''}. Este caso sale en la próxima revisión.`})}catch(e){}
+}
+$('#ff').onsubmit=e=>{e.preventDefault();filtrar()};['#fs','#fl','#fd','#fp'].forEach(s=>$(s).onchange=filtrar);
+$('#borrar').onclick=()=>{$('#ff').reset();filtrar();$('#fn').focus()};
+const ir=k=>{page+=k;pintar();$('#ftit').scrollIntoView({block:'start'})};$('#fa').onclick=()=>ir(-1);$('#fz').onclick=()=>ir(1);
+$('#csv').onclick=()=>{if(!D)return;const q=v=>{v=String(v??'');if(/^[=+\-@\t]/.test(v))v="'"+v;return '"'+v.replace(/"/g,'""')+'"'};const L=[['entidad','departamento','proceso','objeto','apertura_ofertas','adjudicado','oferente','documento','nivel','senal','detalle','tipo_de_cruce','enlace'].join(';')];
+ cur.forEach(c=>c.o.forEach(o=>o.s.forEach(s=>L.push([c.e,c.dep,c.r,c.t,c.f,c.a?'si':'no',o.n,o.d,NIV[s[1]],TIP[s[0]],s[3],s[2]==='R'?'Registro':'Inferencia',c.u].map(q).join(';')))));
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv'}));a.download='alertas-oferentes-'+D.corte+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+const na=$('nav a[aria-current]');na.parentNode.scrollLeft=na.offsetLeft-20;
+cargar();
+
+}
+</script>
+</body>
+</html>

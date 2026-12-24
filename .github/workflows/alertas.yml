@@ -1,0 +1,33 @@
+# Rehace las alertas de oferentes cada día y las deja en la rama datos-alertas,
+# de donde las lee alertas.html. Esa rama guarda un solo commit, para no engordar el repositorio.
+name: Alertas de oferentes
+on:
+  schedule:
+    - cron: '17 16 * * *'   # 11:17 a. m. en Colombia, cuando datos.gov.co ya cargó el día
+    - cron: '17 23 * * *'   # 6:17 p. m., por si la fuente cargó tarde o falló la primera
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['alertas/**', '.github/workflows/alertas.yml']
+permissions:
+  contents: write
+concurrency:
+  group: alertas
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recuperar la revisión anterior
+        run: git fetch --depth 1 origin datos-alertas && git show FETCH_HEAD:alertas.json > /tmp/anterior.json || cp alertas.json /tmp/anterior.json
+      - name: Revisar las ofertas
+        run: python3 alertas/generar.py /tmp/alertas.json /tmp/anterior.json
+      - name: Publicar los datos
+        run: |
+          mkdir /tmp/rama && cp /tmp/alertas.json /tmp/rama/ && cd /tmp/rama
+          git init -q -b datos-alertas
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add alertas.json && git commit -qm "Alertas del $(TZ=America/Bogota date +%F)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" datos-alertas
