@@ -100,7 +100,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <label>Año de firma<select id="fy"></select></label>
 <label>Departamento<select id="fd"><option value="">Todo el país</option></select></label>
 <label class="liveonly">Entidad contiene<input id="fe" placeholder="p. ej. GOBERNACION" style="width:16em"></label>
-<button id="go" class="liveonly">Actualizar</button>
+<button id="go" class="liveonly">Actualizar</button><button type="button" class="sec" id="borrar">Borrar</button>
 <button class="sec liveonly" id="cfg">Token</button>
 <span id="st" class="mut" style="align-self:center"></span>
 </div>
@@ -263,7 +263,7 @@ function drawMes(){const s=$('#mes svg');const Wd=s.clientWidth,H=s.clientHeight
  s.innerHTML=o}
 const roM=new ResizeObserver(drawMes);roM.observe($('#mes'));
 $('#dep').onclick=e=>{const b=e.target.closest('[data-dep]');if(b){$('#fd').value=$('#fd').value===b.dataset.dep?'':b.dataset.dep;cargar()}};
-$('#go').onclick=cargar;$('#fy').onchange=()=>{if(!LIVE)cargar()};$('#fd').onchange=()=>{if(!LIVE)cargar()};
+$('#go').onclick=cargar;$('#borrar').onclick=()=>{$('#fy').selectedIndex=0;$('#fd').value='';$('#fe').value='';cargar()};$('#fy').onchange=()=>{if(!LIVE)cargar()};$('#fd').onchange=()=>{if(!LIVE)cargar()};
 
 // alertas SIRI
 let SIRI=null;

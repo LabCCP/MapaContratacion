@@ -111,7 +111,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <label style="flex:1 1 180px">Cargo<input id="fc" autocomplete="off" placeholder="Ej.: secretario de despacho"></label>
 <label>Declaró en<select id="fy"><option value="">Cualquier año</option></select></label>
 <label>Tipo<select id="ft"><option value="">Todos</option><option value="s">Solo como servidor</option><option value="c">También como contratista</option><option value="r">Última declaración: retiro</option></select></label>
-<button type="submit">Buscar</button><button type="button" class="sec" id="fx">Limpiar</button>
+<button type="submit">Buscar</button><button type="button" class="sec" id="borrar">Borrar</button>
 </form>
 <p id="fst" class="mut" role="status"></p>
 <div class="card"><h2 id="ftit">Funcionarios</h2><div class="scroll"><table id="ftab"></table></div>
@@ -122,7 +122,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 </div>
 </main>
 <footer>
-<p>Fuente: declaraciones de la Ley 2013 de 2019, <a href="https://www.datos.gov.co/d/83qu-fqy5" target="_blank" rel="noopener">conjunto 83qu-fqy5</a> de Función Pública en datos.gov.co. La lista es una copia con la fecha de corte indicada arriba. Las cédulas son las que publica esa misma fuente oficial. Esta página no guarda lo que consultas.</p>
+<p>Fuente: declaraciones de la Ley 2013 de 2019, <a href="https://www.datos.gov.co/d/83qu-fqy5" target="_blank" rel="noopener">conjunto 83qu-fqy5</a> de Función Pública en datos.gov.co, hasta el 22 de septiembre de 2026; desde ese día, la <a href="https://www.funcionpublica.gov.co/fdci/consultaCiudadana/index" target="_blank" rel="noopener">consulta ciudadana</a> de la misma entidad. La lista es una copia con la fecha de corte indicada arriba. Las cédulas son las que publica esa misma fuente oficial. Esta página no guarda lo que consultas.</p>
 <p>Límites: no es la nómina completa del Estado, solo quienes declararon y marcaron que no eran contratistas. Esa casilla a veces se llena mal: la etiqueta «También contratista» avisa cuando la misma cédula declaró además como contratista. La lista también incluye a algunos particulares con funciones públicas, como notarios. Los años son los de las declaraciones, no los de ingreso o salida del cargo. Los homónimos son frecuentes: confirma siempre la identidad.</p>
 <p id="correcciones"><b>¿Ves un error o quieres pedir una corrección?</b> Escribe a <a href="mailto:contacto@labccp.com">contacto@labccp.com</a> con el enlace de la página y el dato que se debe revisar.</p>
 </footer>
@@ -156,7 +156,7 @@ async function cargar(){
  try{
   const r=await fetch('funcionarios.json');if(!r.ok)throw new Error('HTTP '+r.status);
   let txt;
-  if(r.body&&r.body.getReader){const rd=r.body.getReader(),ch=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('#fbar i').style.width=Math.min(98,got/12977371*100)+'%'}txt=await new Blob(ch).text()}else txt=await r.text();
+  if(r.body&&r.body.getReader){const rd=r.body.getReader(),ch=[];let got=0;for(;;){const {done,value}=await rd.read();if(done)break;ch.push(value);got+=value.length;$('#fbar i').style.width=Math.min(98,got/13602686*100)+'%'}txt=await new Blob(ch).text()}else txt=await r.text();
   D=JSON.parse(txt);F=D.filas.split('\n');D.filas='';DOC=F.map(l=>norm(l.split('|')[3]));
   K=F.map(l=>nn(l.slice(0,l.indexOf('|')).replace(/\//g,' ')));EK=D.entidades.map(nk);CK=D.cargos.map(nk);
   const [y,m,d]=D.corte.split('-');const MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -229,7 +229,7 @@ fe.onkeydown=e=>{
  O.forEach((x,i)=>x.setAttribute('aria-selected',i===op));fe.setAttribute('aria-activedescendant',O[op].id);O[op].scrollIntoView({block:'nearest'});
 };
 $('#ff').onsubmit=e=>{e.preventDefault();cerrar();filtrar()};$('#fy').onchange=$('#ft').onchange=filtrar;
-$('#fx').onclick=()=>{$('#ff').reset();filtrar()};
+$('#borrar').onclick=()=>{$('#ff').reset();cerrar();filtrar();$('#fn').focus()};
 $('#fa').onclick=()=>{page--;pintar()};$('#fs').onclick=()=>{page++;pintar()};
 $('#fbe').onclick=e=>{const b=e.target.closest('[data-e]');if(b){$('#fe').value=cap(b.dataset.e);filtrar()}};
 $('#fbc').onclick=e=>{const b=e.target.closest('[data-c]');if(b){$('#fc').value=b.dataset.c;filtrar()}};
