@@ -13,6 +13,11 @@ from datetime import date, datetime, timedelta, timezone
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 API = 'https://www.datos.gov.co/resource/'
 HOY = (datetime.now(timezone.utc) - timedelta(hours=5)).date()
+GRANDES = {'MEDELLIN', 'CALI', 'SANTIAGO DE CALI', 'BARRANQUILLA', 'CARTAGENA', 'CARTAGENA DE INDIAS', 'CUCUTA', 'SAN JOSE DE CUCUTA', 'BUCARAMANGA', 'IBAGUE', 'SOLEDAD', 'SOACHA', 'BELLO',
+           'PEREIRA', 'SANTA MARTA', 'VILLAVICENCIO', 'MONTERIA', 'VALLEDUPAR', 'MANIZALES', 'PASTO', 'SAN JUAN DE PASTO', 'NEIVA', 'ARMENIA', 'POPAYAN', 'SINCELEJO', 'PALMIRA', 'ITAGUI', 'ENVIGADO',
+           'FLORIDABLANCA', 'TULUA', 'DOSQUEBRADAS', 'BUENAVENTURA', 'TUNJA', 'RIOHACHA', 'BARRANCABERMEJA', 'GIRON', 'YOPAL', 'CARTAGO', 'GUADALAJARA DE BUGA', 'BUGA', 'FLORENCIA', 'QUIBDO', 'SOGAMOSO',
+           'DUITAMA', 'FUSAGASUGA', 'FACATATIVA', 'CHIA', 'ZIPAQUIRA', 'PIEDECUESTA', 'MALAMBO', 'RIONEGRO', 'APARTADO', 'TURBO', 'MAICAO', 'MAGANGUE', 'JAMUNDI', 'GIRARDOT', 'IPIALES', 'TUMACO', 'OCANA', 'LORICA', 'YUMBO'}
+PISO_NAL = dict(S=26431298)  # 2 % del tope por candidato al Senado de 2026 en lista abierta de 100 (Resolución 203 de 2025 del CNE)
 SOCIOS = 5                        # consorcios compartidos entre rivales (y un tercio de los de uno) para que sea señal y no solo contexto
 VENTANA, MAXIMO = 30, 90          # días: vista normal y tope para procesos que siguen sin contrato
 T0 = time.time()
@@ -258,13 +263,12 @@ def main(salida, anterior):
     del F
     aportes = defaultdict(list)
     for arch, el, hasta in (('aportes2023.json', 'territoriales de 2023', 2027), ('aportes2026.json', 'Congreso de 2026', 2030), ('aportes-presidencia2026.json', 'Presidencia de 2026', 2030)):
-        A = json.load(open(f'{RAIZ}/{arch}', encoding='utf-8')); tot = Counter()
-        for a in A['A']: tot[a[2]] += a[4]
+        A = json.load(open(f'{RAIZ}/{arch}', encoding='utf-8'))
         suma = defaultdict(float); nom = {}
         for a in A['A']:
             c = A['C'][a[2]]; d = doc(a[0])
             if c[5] == 1 and c[2] in 'LGPSC' and a[6] in (0, 1) and d and HOY.year <= hasta: suma[d, a[2]] += a[4]; nom[d, a[2]] = a[1]
-        for (d, i), v in suma.items(): aportes[d].append((nom[d, i], A['C'][i] + [''], v, v / tot[i] if tot[i] else 0, el))
+        for (d, i), v in suma.items(): aportes[d].append((nom[d, i], A['C'][i] + [''], v, el))
     U = json.load(open(RAIZ + '/utl.json', encoding='utf-8'))
     log('en listas: SIRI', len(siri), 'multas', len(multas), 'PEP', len(pep), 'funcionarios', len(func))
 
@@ -321,26 +325,39 @@ def main(salida, anterior):
         S.append(('funcionario', 'M' if aqui else 'C', 'R', f'{por} figura en la lista de personas expuestas políticamente: {cap(x.get("denominacion_cargo") or x.get("cargo") or "cargo público")} en {cap(x.get("nombre_entidad"))}{", la entidad que ahora compra" if aqui else ""}.'))
 
     CAR = dict(L='la Alcaldía', G='la Gobernación', P='la Presidencia', S='un escaño en el Senado', C='un escaño en la Cámara')
+    def limite2(c):
+        """2 % del tope de gastos (CNE, Resoluciones 0669 y 0670 de 2023): el menor y el mayor que podría tocarle a esa campaña.
+
+        El tope depende del censo electoral, que ninguna fuente de este sitio trae: por debajo del piso no hay inhabilidad;
+        por encima del techo sí puede haberla. El techo de alcaldías es el de 100.000 votantes, salvo capitales y ciudades grandes."""
+        if c[2] == 'L':
+            m = nk(c[6] or c[3])
+            return (105149267, 105149267) if m.startswith('BOGOTA') else (2886391, 52615280 if m in GRANDES else 16493668)
+        return dict(G=(27845305, 108282095)).get(c[2], (PISO_NAL[c[2]], float('inf')) if c[2] in PISO_NAL else (0, float('inf')))
+
     def s_aportes(d, n, por, S, pr):
         dep = nk(pr.get('departamento_entidad')).replace('DISTRITO CAPITAL DE ', '').replace(' D C', ''); ciu = nk(pr.get('ciudad_entidad')); ent = nk(pr['entidad'])
         ter = nk(pr.get('ordenentidad')).startswith('TERRITORIAL')
         nac = nk(pr.get('ordenentidad')).startswith('NACIONAL'); deptal = bool(re.search(r'\b(GOBERNACION|DEPARTAMENTO|DEPARTAMENTAL)\b', ent))
         T = []
-        for nom, c, v, parte, el in sorted(aportes.get(d, []), key=lambda a: -a[2]):
+        for nom, c, v, el in sorted(aportes.get(d, []), key=lambda a: -a[2]):
             if not mismo_nombre(n, nom): continue
             cd = nk(c[3]).replace(' D C', '')
             nivel = {'L': ter and not deptal and cd == dep and nk(c[6] or c[3]).replace(' D C', '') in (ciu, dep if dep == 'BOGOTA' else ciu),
                      'G': ter and deptal and cd == dep, 'P': nac, 'S': nac, 'C': nac}[c[2]]
             prof = 'PRESTACION DE SERVICIOS PROFESIONALES' in nk(pr.get('tipo_de_contrato'))
-            # el tope legal nunca es menor que lo reportado: si no llega al 2 % de lo reportado, tampoco al 2 % del tope
-            niv = 'A' if nivel and parte >= .02 and c[2] in 'LGP' and not prof else 'M' if nivel and parte >= .02 else 'C'
+            piso, techo = limite2(c)
+            niv = 'C' if not nivel else 'A' if v >= techo and not prof else 'M'
             lugar = {'L': ' de ' + cap(c[6] or c[3]), 'G': ' de ' + cap(c[3])}.get(c[2], '')
-            if niv == 'C' and v < 1e6: continue
-            T.append((niv, f'{por} aportó {pesos(v)} a la campaña de {cap(c[1])}, candidatura que ganó {CAR[c[2]]}{lugar} ({el})', c[2]))
+            if v < 1e6: continue
+            nota = ('' if niv == 'C' else ' El monto no llega al 2 % del tope de gastos de esa campaña, que es lo que inhabilita; importa por el vínculo.' if v < piso else
+                    ' Los contratos de servicios profesionales están exceptuados de la inhabilidad por aportes.' if prof else
+                    ' Por el monto, pudo superar el 2 % del tope de gastos de esa campaña, que inhabilita para contratar.' if niv == 'A' else
+                    ' La ley inhabilita si superó el 2 % del tope de gastos de esa campaña: hay que confirmar ese tope.')
+            T.append((niv, f'{por} aportó {pesos(v)} a la campaña de {cap(c[1])}, candidatura que ganó {CAR[c[2]]}{lugar} ({el})', nota))
         if not T: return
-        T.sort(key=lambda t: 'AMC'.index(t[0])); niv, t, _ = T[0]
-        S.append(('campana', niv, 'R', t + (f', y a {pl(len(T) - 1, "campaña ganadora más", "campañas ganadoras más")}' if len(T) > 1 else '') + '.' +
-                  (' La ley inhabilita si el aporte superó el 2 % del tope de gastos de esa campaña: hay que comparar con ese tope.' if niv != 'C' else '')))
+        T.sort(key=lambda t: 'AMC'.index(t[0])); niv, t, nota = T[0]
+        S.append(('campana', niv, 'R', t + (f', y a {pl(len(T) - 1, "campaña ganadora más", "campañas ganadoras más")}' if len(T) > 1 else '') + '.' + nota))
 
     def s_utl(d, n, por, S):
         x = U['personas'].get(d)
