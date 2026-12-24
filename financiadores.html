@@ -98,20 +98,25 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <header>
 <a class="brand" href="./" aria-label="LabCCP, inicio"><img src="labccp-simbolo.png" alt="" height="40"><img src="labccp-texto.png" alt="LabCCP" height="26"></a>
 <h1>Financiadores de campaña</h1>
-<p>Quién aportó a las campañas al Congreso 2026, y qué financiadores de alcaldes y gobernadores elegidos firmaron después contratos con ese mismo gobierno. Son datos para verificar, no pruebas de irregularidad.</p>
+<p>Quién aportó a las campañas de 2022, 2023 y 2026, y qué financiadores de alcaldes y gobernadores elegidos firmaron después contratos con ese mismo gobierno. Son datos para verificar, no pruebas de irregularidad.</p>
 <nav><a href="./">Tablero de contratación</a><a href="buscador.html">Buscador de redes</a><a href="entidades.html">Entidades públicas</a><a href="pep.html">Personas expuestas (PEP)</a><a href="financiadores.html" aria-current="page">Financiadores de campaña</a><a href="relaciones.html">Relaciones</a><a href="funcionarios.html">Funcionarios públicos</a></nav>
 </header>
 <main class="band">
-<div class="cxf" style="margin-top:14px"><button type="button" class="sec" id="vt" aria-pressed="true">Alcaldías y gobernaciones: financiaron y luego contrataron</button><button type="button" class="sec" id="vc" aria-pressed="false">Congreso 2026: quién aportó a cada campaña</button></div>
+<div class="cxf" style="margin-top:14px"><button type="button" class="sec" id="vt" aria-pressed="true">Alcaldías y gobernaciones: financiaron y luego contrataron</button><button type="button" class="sec" id="vc" aria-pressed="false">Quién aportó a cada campaña (2022, 2023 y 2026)</button></div>
 <section id="sc" hidden>
-<div class="aviso"><b>Quién puso plata en las campañas al Congreso 2026.</b> Aportes de particulares que cada candidato reportó en Cuentas Claras del CNE (anexo 6.2B), leídos el 23 de diciembre de 2026: 2.891 candidatos y 12.354 aportes. El CNE mete en el mismo anexo donaciones, créditos, aportes en especie y dinero de los partidos: mira la columna Tipo antes de hablar de donación. Aportar es legal dentro de los topes de la Ley 1475 de 2011.</div>
+<div class="aviso"><b>Quién puso plata en las campañas.</b> Aportes de particulares que cada candidato reportó en Cuentas Claras del CNE. Ahí van mezclados donaciones, créditos, aportes en especie y dinero de los partidos: mira la columna Tipo antes de hablar de donación. No incluye recursos propios ni de la familia, préstamos de bancos ni anticipos del Estado. Aportar es legal dentro de los topes de la ley.
+<p data-nota="congreso2026" style="margin:8px 0 0">Congreso 2026: 2.891 candidatos y 12.354 aportes, leídos del CNE el 23 de diciembre de 2026 (anexo 6.2B).</p>
+<p data-nota="presidencia2026" style="margin:8px 0 0" hidden>Presidencia 2026: 24 informes de campaña con 235 aportes, leídos del CNE el 23 de diciembre de 2026 (anexos 1.2A, 1.6A y 1.7A). Hay un informe por votación: consultas del 8 de marzo, primera y segunda vuelta. Iván Cepeda no aparece porque sus informes no reportan aportes de particulares, sino créditos bancarios. En el portal no encontramos el informe de primera vuelta de Abelardo de la Espriella.</p>
+<p data-nota="territoriales2023" style="margin:8px 0 0" hidden>Territoriales 2023: 45.483 candidatos y 77.777 aportes, de gobernaciones, alcaldías, asambleas, concejos y juntas administradoras locales. Es la base de Cuentas Claras que compila Transparencia por Colombia; comparamos una muestra de 69 informes con el CNE y todos coinciden.</p>
+<p data-nota="congreso2022" style="margin:8px 0 0" hidden>Congreso 2022: 2.858 informes y 11.591 aportes, leídos del CNE el 24 de diciembre de 2026 (anexo 6.2B).</p></div>
 <div class="filters">
-<label>Corporación<select id="ac"><option value="">Senado y Cámara</option><option value="S">Senado</option><option value="C">Cámara</option></select></label>
-<label>Departamento<select id="ad"><option value="">Todos</option></select></label>
+<label>Elección<select id="an"><option value="congreso2026">Congreso 2026</option><option value="presidencia2026">Presidencia 2026</option><option value="territoriales2023">Territoriales 2023</option><option value="congreso2022">Congreso 2022</option></select></label>
+<label>Cargo<select id="ac"><option value="">Todos</option></select></label>
+<label><span id="adt">Departamento</span><select id="ad"><option value="">Todos</option></select></label>
 <label>Candidatos<select id="ae"><option value="">Todos</option><option value="1">Solo elegidos</option></select></label>
 <label>Aportante<select id="al"><option value="">Todos</option><option value="1">Empresas y entidades</option><option value="0">Personas naturales</option><option value="2">Partidos y movimientos</option><option value="3">El propio candidato</option></select></label>
-<label>Tipo<select id="at"><option value="">Todos</option><option value="0">Donación</option><option value="1">Donación en especie</option><option value="2">Contribución</option><option value="3">Crédito</option><option value="4">Sin marcar en el informe</option></select></label>
-<label>Buscar<input id="aq" placeholder="Aportante, candidato, cédula o NIT" style="width:18em"></label>
+<label>Tipo<select id="at"><option value="">Todos</option><option value="0">Donación</option><option value="1">Donación en especie</option><option value="2">Contribución</option><option value="3">Crédito</option><option value="4">Sin marcar en el informe</option><option value="5">Donación o contribución (Presidencia no distingue)</option></select></label>
+<label>Buscar<input id="aq" placeholder="Aportante, candidato, municipio, cédula o NIT" style="width:18em"></label>
 <button type="button" class="sec" id="ab">Borrar</button>
 </div>
 <p class="mut" id="as" role="status"></p>
@@ -119,7 +124,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <div class="card" style="margin-top:16px"><h2>Quién aportó más</h2><p class="sub">Suma de lo que aportó cada persona o empresa con los filtros de arriba. Toca una fila para ver a quién le aportó.</p><div class="scroll" style="max-height:420px;overflow:auto"><table id="aa"></table></div><p class="mut" id="aan"></p></div>
 <div class="card" style="margin-top:16px"><h2>Por candidato</h2><p class="sub">Toca una fila para ver solo sus aportantes.</p><div class="scroll" style="max-height:420px;overflow:auto"><table id="ap"></table></div><p class="mut" id="apn"></p></div>
 <div class="card" style="margin-top:16px"><h2 id="af">Aportes</h2><p><button type="button" class="sec" id="av">Descargar estos aportes (CSV)</button></p><div class="scroll" style="max-height:640px;overflow:auto"><table id="ar"></table></div><p class="mut" id="arn"></p></div>
-<p class="mut">«Elegido» se marca con la lista del CNE para Senado y el listado de Cámara. Esa lista no trae Chocó, Cundinamarca ni las curules especiales: allí aparece «sin dato». El nombre del aportante es el que escribió cada campaña, y puede tener errores.</p>
+<p class="mut">«Elegido»: en 2022 y 2023 sale de la base de Transparencia por Colombia; en el Congreso 2026, de la lista del CNE para Senado y el listado de Cámara, que no trae Chocó, Cundinamarca ni las curules especiales: allí aparece «sin dato». «Curul de oposición» es el segundo en votos de una alcaldía o gobernación que recibió curul en el concejo o la asamblea. El nombre y la cédula del aportante son los que escribió cada campaña, y pueden tener errores.</p>
 </section>
 <section id="st">
 <div class="aviso"><b>Quién financió la campaña y luego contrató.</b> Financiadores privados de alcaldes y gobernadores elegidos en 2019 y en 2023 (base de Cuentas Claras del CNE compilada por Transparencia por Colombia) que durante el periodo de gobierno firmaron contratos en SECOP II con entidades del mismo municipio o de la misma gobernación. Cruce por cédula o NIT y nombre coincidente, hecho el 8 de diciembre de 2026. No incluye aportes del propio candidato ni créditos bancarios. Son alertas para verificar en el expediente, no pruebas: la inhabilidad del financiador (Ley 80, art. 8, num. 1, lit. k) exige superar un porcentaje del tope de gastos y no cubre la prestación de servicios profesionales.</div>
@@ -137,7 +142,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 </section>
 </main>
 <footer>
-<p><b>Fuentes.</b> Congreso 2026: informes individuales de Cuentas Claras (CNE). Alcaldías y gobernaciones: ingresos de campañas territoriales 2019 y 2023 (Monitor Ciudadano, Transparencia por Colombia, con datos de Cuentas Claras del CNE) y SECOP II Contratos (jbjy-vk9h). </p><p><b>Límites.</b> la entidad "del mismo nivel" se identifica por ciudad, departamento y nombre; solo aparecen los aportes que la campaña reportó con identificación del aportante; falta el tope de gastos por municipio para calcular el porcentaje del aporte.</p>
+<p><b>Fuentes.</b> Congreso 2022, Congreso 2026 y Presidencia 2026: informes individuales de Cuentas Claras (CNE). Territoriales 2023: ingresos de campaña de Monitor Ciudadano (Transparencia por Colombia) con datos de Cuentas Claras. Alcaldías y gobernaciones: ingresos de campañas territoriales 2019 y 2023 (Monitor Ciudadano, Transparencia por Colombia, con datos de Cuentas Claras del CNE) y SECOP II Contratos (jbjy-vk9h). </p><p><b>Límites.</b> la entidad "del mismo nivel" se identifica por ciudad, departamento y nombre; solo aparecen los aportes que la campaña reportó con identificación del aportante; falta el tope de gastos por municipio para calcular el porcentaje del aporte.</p>
 
 <p><b>Cómo leerlo.</b> Aportar a una campaña y contratar con el Estado es legal en la mayoría de los casos. Aparecer aquí no significa haber cometido una falta: significa que los registros oficiales muestran las dos cosas y que vale la pena revisar el expediente. «Ver red» abre el buscador con los contratos, sociedades y consorcios del financiador.</p>
 <p id="correcciones"><b>¿Ves un error o quieres pedir una corrección?</b> Escribe a <a href="mailto:contacto@labccp.com">contacto@labccp.com</a> con el enlace de la página y el dato que se debe revisar.</p>
@@ -179,12 +184,14 @@ $('#borrar').onclick=()=>{$('#ny').value='2023';finFill();$('#nc').value='';$('#
 $('#ne').onclick=e=>{const tr=e.target.closest('tr[data-e]');if(tr){const i=+tr.dataset.e;nSel=nSel===i?-1:i;finDraw()}};
 finFill();finDraw();
 
-// Congreso 2026: todos los aportes de particulares reportados
-let AP=null,aS=null,cS=-1,aL=[];
-const TIP=['Donación','Donación en especie','Contribución','Crédito','Sin marcar'];
+// Todos los aportes de particulares reportados, por elección
+const ELE={congreso2026:{f:'aportes2026.json',t:'Congreso 2026',c:['S','C']},presidencia2026:{f:'aportes-presidencia2026.json',t:'Presidencia 2026',c:['P']},territoriales2023:{f:'aportes2023.json',t:'Territoriales 2023',c:['G','L','B','K','J']},congreso2022:{f:'aportes2022.json',t:'Congreso 2022',c:['S','C']}};
+const CAR={S:'Senado',C:'Cámara',P:'Presidencia',G:'Gobernación',L:'Alcaldía',B:'Asamblea',K:'Concejo',J:'Junta Administradora Local'};
+const CAC={};let AP=null,elS='congreso2026',aS=null,cS=-1,aL=[];
+const TIP=['Donación','Donación en especie','Contribución','Crédito','Sin marcar','Donación o contribución'];
 const pes=v=>'$'+Math.round(v).toLocaleString('es-CO');
-const lug=c=>(c[2]==='S'?'Senado':'Cámara'+(c[3]?', '+c[3]:''));
-const eleg=c=>c[5]===1?'Sí':c[5]===2?'<span class="mut">sin dato</span>':'';
+const lug=c=>[CAR[c[2]],c[6],c[3]!==c[6]?c[3]:''].filter(Boolean).join(', ');
+const eleg=c=>c[5]===1?'Sí':c[5]===2?'<span class="mut">sin dato</span>':c[5]===3?'<span class="mut">Curul de oposición</span>':'';
 const idt=(d,n)=>d?`<div class="mut">${/^[89]\d{8}$/.test(d)?'NIT':'Doc.'} ${esc(d)} · <a href="buscador.html#d=${esc(d)}">Ver red</a></div>`:'';
 const clv=a=>a[0]||'n:'+nn(a[1]);
 function apDraw(){if(!AP)return;const c=$('#ac').value,d=$('#ad').value,e=$('#ae').value,l=$('#al').value,t=$('#at').value,q=nn($('#aq').value),qd=$('#aq').value.replace(/[.\s]/g,'').replace(/-\d$/,'');
@@ -195,7 +202,7 @@ function apDraw(){if(!AP)return;const c=$('#ac').value,d=$('#ad').value,e=$('#ae
  const PA=G(cS>=0?B.filter(a=>a[2]===cS):B,clv),PC=G(aS?B.filter(a=>clv(a)===aS):B,a=>a[2]);
  aL=B.filter(a=>(!aS||clv(a)===aS)&&(cS<0||a[2]===cS));
  const S=(f)=>aL.filter(f).reduce((s,a)=>s+a[4],0);
- $('#ak').innerHTML=[[mm(S(()=>1)),'aportes reportados'],[num(new Set(aL.map(clv)).size),'aportantes'],[num(new Set(aL.map(a=>a[2])).size),'campañas que los recibieron'],[mm(S(a=>a[3]===0||a[3]===1||a[3]===2)),'donaciones y contribuciones'],[mm(S(a=>a[3]===3)),'créditos'],[mm(S(a=>AP.C[a[2]][5]===1)),'recibidos por elegidos']].map(([v,x])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(x)}</span></div>`).join('');
+ $('#ak').innerHTML=[[mm(S(()=>1)),'aportes reportados'],[num(new Set(aL.map(clv)).size),'aportantes'],[num(new Set(aL.map(a=>a[2])).size),'campañas que los recibieron'],[mm(S(a=>a[3]<3||a[3]===5)),'donaciones y contribuciones'],[mm(S(a=>a[3]===3)),'créditos'],[mm(S(a=>AP.C[a[2]][5]===1)),'recibidos por elegidos']].map(([v,x])=>`<div class="kpi"><b>${esc(v)}</b><span>${esc(x)}</span></div>`).join('');
  const M=300,cut=(L,s)=>L.length>M?`Se muestran ${M} de ${num(L.length)}. ${s}`:'';
  const vac=n=>`<tbody><tr><td>Sin resultados con estos filtros.</td></tr></tbody>`;
  $('#aa').innerHTML=PA.length?'<thead><tr><th>Aportante</th><th>Clase</th><th>Campañas</th><th>De elegidos</th><th>Tipo</th><th>Total</th></tr></thead><tbody>'+PA.slice(0,M).map(o=>`<tr data-a="${esc(o.k)}" style="cursor:pointer" ${o.k===aS?'class="flag"':''}><td>${esc(o.a[1])}${idt(o.a[0])}</td><td>${esc(AP.clases[o.a[6]])}</td><td class="n">${num(o.s.size)}</td><td class="n">${o.el.size||''}</td><td>${[...o.cl].map(i=>TIP[i]).join(', ')}</td><td class="n">${pes(o.v)}</td></tr>`).join('')+'</tbody>':vac();
@@ -207,20 +214,24 @@ function apDraw(){if(!AP)return;const c=$('#ac').value,d=$('#ad').value,e=$('#ae
  $('#ar').innerHTML=aL.length?'<thead><tr><th>Aportante</th><th>Candidato</th><th>Tipo</th><th>Valor</th></tr></thead><tbody>'+aL.slice(0,M).map(a=>{const x=AP.C[a[2]];return `<tr><td>${esc(a[1])}${idt(a[0])}</td><td>${esc(x[1])}<div class="mut">${esc(lug(x))} · ${esc(x[4]||'Sin identificar')}${x[5]===1?' · elegido':''}</div></td><td>${TIP[a[3]]}${a[5]>1?`<div class="mut">${a[5]} aportes</div>`:''}</td><td class="n">${pes(a[4])}</td></tr>`}).join('')+'</tbody>':vac();
  $('#arn').textContent=cut(aL,'El CSV trae todos.')}
 async function verC(on){$('#sc').hidden=!on;$('#st').hidden=on;$('#vc').setAttribute('aria-pressed',on);$('#vt').setAttribute('aria-pressed',!on);
- try{history.replaceState(null,'',on?'#congreso2026':location.pathname+location.search)}catch(e){}
- if(!on||AP)return;$('#as').textContent='Cargando los aportes…';
- try{const r=await fetch('aportes2026.json');if(!r.ok)throw new Error('HTTP '+r.status);const D=await r.json();D.nC=D.C.map(x=>nn(x[1]+' '+x[4]+' '+x[3]));D.nA=D.A.map(a=>nn(a[1]));D.A.forEach((a,i)=>a[7]=i);AP=D;
-  $('#ad').innerHTML='<option value="">Todos</option>'+[...new Set(D.C.map(x=>x[3]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).map(x=>`<option>${esc(x)}</option>`).join('');$('#as').textContent='';apDraw()}
- catch(e){$('#as').textContent='No se pudieron cargar los aportes. Recarga la página para intentar de nuevo.'}}
-$('#vc').onclick=()=>verC(true);$('#vt').onclick=()=>verC(false);
+ try{history.replaceState(null,'',on?'#'+elS:location.pathname+location.search)}catch(e){}
+ if(!on)return;const k=elS;if(AP&&AP.k===k)return;$('#an').value=k;document.querySelectorAll('[data-nota]').forEach(x=>x.hidden=x.dataset.nota!==k);
+ AP=null;aS=null;cS=-1;aL=[];['ak','aa','ap','ar'].forEach(i=>$('#'+i).innerHTML='');['aan','apn','arn'].forEach(i=>$('#'+i).textContent='');$('#as').textContent='Cargando los aportes…';
+ try{if(!CAC[k]){const r=await fetch(ELE[k].f);if(!r.ok)throw new Error('HTTP '+r.status);const D=await r.json();D.k=k;D.nC=D.C.map(x=>nn(x[1]+' '+x[4]+' '+x[3]+' '+(x[6]||'')));D.nA=D.A.map(a=>nn(a[1]));D.A.forEach((a,i)=>a[7]=i);CAC[k]=D}
+  if(k!==elS)return;AP=CAC[k];
+  $('#ac').innerHTML='<option value="">Todos</option>'+ELE[k].c.map(x=>`<option value="${x}">${CAR[x]}</option>`).join('');
+  $('#adt').textContent=k==='presidencia2026'?'Votación':'Departamento';
+  $('#ad').innerHTML='<option value="">Todos</option>'+[...new Set(AP.C.map(x=>x[3]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'es')).map(x=>`<option>${esc(x)}</option>`).join('');$('#as').textContent='';apDraw()}
+ catch(e){if(k===elS)$('#as').textContent='No se pudieron cargar los aportes. Recarga la página para intentar de nuevo.'}}
+$('#vc').onclick=()=>verC(true);$('#vt').onclick=()=>verC(false);$('#an').onchange=()=>{elS=$('#an').value;['ae','al','at'].forEach(i=>$('#'+i).value='');verC(true)};
 const cero=()=>{aS=null;cS=-1;apDraw()};['ac','ad','ae','al','at'].forEach(i=>$('#'+i).onchange=cero);
 let apT;$('#aq').oninput=()=>{clearTimeout(apT);apT=setTimeout(cero,200)};
 $('#ab').onclick=()=>{['ac','ad','ae','al','at','aq'].forEach(i=>$('#'+i).value='');cero();$('#aq').focus()};
 $('#aa').onclick=e=>{if(e.target.closest('a'))return;const r=e.target.closest('tr[data-a]');if(r){aS=aS===r.dataset.a?null:r.dataset.a;apDraw()}};
 $('#ap').onclick=e=>{if(e.target.closest('a'))return;const r=e.target.closest('tr[data-c]');if(r){cS=cS===+r.dataset.c?-1:+r.dataset.c;apDraw()}};
-$('#av').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const L=[['aportante','documento','clase','candidato','cedula_candidato','corporacion','departamento','organizacion','elegido','tipo','valor','aportes'].join(';')].concat(aL.map(a=>{const x=AP.C[a[2]];return [a[1],a[0],AP.clases[a[6]],x[1],x[0],x[2]==='S'?'Senado':'Cámara',x[3],x[4],x[5]===1?'si':x[5]===2?'sin dato':'no',TIP[a[3]],a[4],a[5]].map(q).join(';')}));
- const u=URL.createObjectURL(new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}));const l=document.createElement('a');l.href=u;l.download='aportes_congreso_2026.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
-if(location.hash==='#congreso2026')verC(true);
+$('#av').onclick=()=>{if(!AP)return;const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const L=[['aportante','documento','clase','candidato','cedula_candidato','cargo','departamento','municipio','organizacion','elegido','tipo','valor','aportes'].join(';')].concat(aL.map(a=>{const x=AP.C[a[2]];return [a[1],a[0],AP.clases[a[6]],x[1],x[0],CAR[x[2]],x[3],x[6]||'',x[4],x[5]===1?'si':x[5]===2?'sin dato':x[5]===3?'curul de oposicion':'no',TIP[a[3]],a[4],a[5]].map(q).join(';')}));
+ const u=URL.createObjectURL(new Blob(['\ufeff'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}));const l=document.createElement('a');l.href=u;l.download='aportes_'+AP.k+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)};
+{const k=location.hash.slice(1);if(ELE[k]){elS=k;verC(true)}}
 
 }
 </script>
