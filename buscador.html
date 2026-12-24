@@ -594,7 +594,7 @@ const tagR='<span class="tag r">Registro</span>',tagI='<span class="tag i">Infer
 const esEmpD=esNit;
 const lk=(doc,txt)=>doc&&doc.length>=5?`<a href="#d=${esc(doc)}" data-d="${esc(doc)}">${esc(txt||doc)}</a>`:esc(txt||'');
 let lastX=null;
-function render(X){lastX=X;const nPub=X.C.filter(c=>c.via==='pub').length;const{d,nombre,R,ok,pep,siri,compAll,compOk,reps,G,totalG,C,PL,rec,errs,today,CX,TR,ROL,DEC,APO,CAN,GAS,PROV,FF,FE,sigs}=X;
+function render(X){lastX=X;X.hora=new Date();const nPub=X.C.filter(c=>c.via==='pub').length;const{d,nombre,R,ok,pep,siri,compAll,compOk,reps,G,totalG,C,PL,rec,errs,today,CX,TR,ROL,DEC,APO,CAN,GAS,PROV,FF,FE,sigs}=X;
  const seenM=new Set();const mult=ok('multas').filter(m=>{const k=[nn(m.numero_de_resolucion),nn(m.numero_de_contrato),m.valor_sancion].join('|');if(seenM.has(k)||norm(m.nit_entidad)===norm(m.documento_contratista))return false;seenM.add(k);return true});
  const flagged=C.filter(c=>c.why.length);const tot=C.reduce((s,c)=>s+(c.v||0),0);
  const vig=siri.filter(s=>s.fin&&s.fin>=today);
@@ -628,7 +628,7 @@ function render(X){lastX=X;const nPub=X.C.filter(c=>c.via==='pub').length;const{
  ${X.corto?'<p class="mut">datos.gov.co respondió lento: las empresas y consorcios que representa se buscaron solo por las formas usuales de escribir su nombre. Consulta de nuevo para la búsqueda amplia.</p>':''}
  ${totalG>MAXG?`<p class="mut">Tiene ${totalG} grupos; se analizaron los primeros ${MAXG}.</p>`:''}
  <p class="mut">Coincidencia por documento. Antes de afirmar algo, verifica en el expediente, RUES y SIGEP.</p>
- <p><button type="button" class="sec" id="csv">Descargar contratos (CSV)</button> <button type="button" class="sec" id="csvx">Descargar conexiones (CSV)</button></p>`;
+ <div class="cxf"><button type="button" id="pdf">Descargar informe (PDF)</button> <button type="button" class="sec" id="csv">Descargar contratos (CSV)</button> <button type="button" class="sec" id="csvx">Descargar conexiones (CSV)</button></div><p class="mut" id="pdfm" role="status" hidden></p>`;
  const kp=(v,l,al)=>/^(0|\$0 millones)$/.test(String(v))?'':`<div class="kpi${al?' al':''}"><b>${v}</b><span>${l}</span></div>`;
  $('#kp').innerHTML=kp(CX.length.toLocaleString('es-CO'),'Personas y empresas conectadas')+kp(sigs,'Conexiones que siguieron de una entidad a otra')+kp(ROL.length,'Cambios de rol')+kp(X.UTE.length,'Personas que pasaron por su UTL')+kp(X.utCo,'Compañeros de UTL')+kp(compOk.length,'Sociedades vinculadas')+kp(G.length,'Consorcios y uniones temporales')+kp(gCon.length,'Grupos con contrato en SECOP II')+kp(mm(gCon.reduce((s,g)=>s+g.v,0)),'Valor contratado por esos grupos')+kp(rec.length,'Socios en 2 o más grupos')+kp(flagged.length,'Contratos con alerta',flagged.length>0);
  drawNet(X);
@@ -689,13 +689,15 @@ document.body.addEventListener('click',e=>{
  const aq=e.target.closest('a[data-q]');if(aq){e.preventDefault();$('#q').value=aq.dataset.q;$('#out').hidden=true;go(aq.dataset.q);scrollTo({top:0,behavior:'smooth'});return}
  const fb=e.target.closest('button[data-cx]');if(fb){cxT=fb.dataset.cx;pintaCX();return}
  if(e.target.id==='csvx'&&lastX){csvCX();return}
+ if(e.target.id==='pdf'&&lastX){bajarPDF(e.target);return}
  if(e.target.id==='csv'&&lastX){const q=v=>'"'+String(v??'').replace(/"/g,'""').replace(/\s+/g,' ')+'"';
   const rows=[['firma','fuente','via','inferencia','entidad','contratista','nit_contratista','modalidad','tipo','valor','ordenador','supervisor','objeto','alerta','expediente'].join(';')].concat(lastX.C.map(c=>[c.f,c.src,c.vn,c.inf?'si':'no',c.ent,c.firm,c.nit,c.mod,c.tipo,Math.round(c.v||0),c.ord,c.sup,c.obj,c.why.join(' | '),c.url].map(q).join(';')));
   const u=URL.createObjectURL(new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));const l=document.createElement('a');l.href=u;l.download='contratos_'+lastX.d+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 });
 
 const NC={c:'var(--co2)',p:'#e08a12',f:'#2f7fc1',e:'#8a5cc2',u:'#0b8a83'};
-function drawNet(X){const s=$('#net svg');const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
+function drawNet(X){const s=$('#net svg');const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;s.innerHTML=netSVG(X,W,H)}
+function netSVG(X,W,H){
  const cx=W/2,cy=H/2,R1=Math.min(W,H)*0.23,R2=Math.min(W,H)*0.42;const sm=W<520;
  const lbl=(x,y,t,col)=>{const tx=String(t||'').slice(0,sm?14:26);const anc=x<cx-10?'end':x>cx+10?'start':'middle';const dx=anc==='end'?-9:anc==='start'?9:0;const dy=anc==='middle'?(y<cy?-11:19):4;return `<text x="${x+dx}" y="${y+dy}" text-anchor="${anc}" font-size="12" fill="${col||'currentColor'}">${esc(tx)}</text>`};
  const fu=X.CX.filter(c=>c.tipos.has('fun')||c.tipos.has('con')||c.tipos.has('cam')||c.ul).slice(0,sm?5:8);const lim=sm?3:5;
@@ -709,7 +711,17 @@ function drawNet(X){const s=$('#net svg');const W=s.clientWidth,H=s.clientHeight
  el.forEach((e,i)=>{const a=(i/el.length)*Math.PI*2+Math.PI/el.length-Math.PI/2;const x=cx+R2*Math.cos(a),y=cy+R2*Math.sin(a);
   lines+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${e.al?'var(--al)':'var(--line)'}" stroke-width="${e.al?2.5:1.2}"/>`;
   nodes+=`<circle cx="${x}" cy="${y}" r="${Math.max(4,Math.min(12,Math.log10(e.v||1)-5))}" fill="${e.al?'var(--al)':'var(--mut)'}"/>`+lbl(x,y,e.n,e.al?'var(--al)':null)});
- s.innerHTML=(inner.length||el.length)?lines+nodes+`<circle cx="${cx}" cy="${cy}" r="12" fill="var(--ink)"/><text x="${cx}" y="${cy+30}" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">${esc(X.nombre.slice(0,32))}</text>`:`<text x="${cx}" y="${cy}" text-anchor="middle" fill="currentColor">Sin relaciones para dibujar</text>`}
+ return (inner.length||el.length)?lines+nodes+`<circle cx="${cx}" cy="${cy}" r="12" fill="var(--ink)"/><text x="${cx}" y="${cy+30}" text-anchor="middle" font-size="13" font-weight="600" fill="currentColor">${esc(X.nombre.slice(0,32))}</text>`:`<text x="${cx}" y="${cy}" text-anchor="middle" fill="currentColor">Sin relaciones para dibujar</text>`}
+// informe en PDF: pdf.js y sus librerías se cargan solo cuando alguien lo pide
+const NETC={ink:'#10231a',co2:'#1B4332',mut:'#4d5f55',line:'#b9cdbf',al:'#b02a30'};
+let pdfP;const pdfJS=()=>pdfP||(pdfP=new Promise((ok,mal)=>{const s=document.createElement('script');s.src='pdf.js';s.onload=ok;s.onerror=()=>{s.remove();pdfP=null;mal(new Error('no cargó pdf.js'))};document.head.appendChild(s)}));
+async function bajarPDF(b){const X=lastX,my=run,m=$('#pdfm'),W=1000,H=600;b.disabled=true;m.hidden=false;m.classList.remove('al');m.textContent='Armando el PDF. Con muchos registros puede tardar unos segundos…';
+ try{await pdfJS();if(my!==run)return;
+  const red=X.CX.length||X.C.length||X.compOk.length||X.rec.length?`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" color="${NETC.ink}" font-family="Helvetica,Arial,sans-serif">`+netSVG(X,W,H).replace(/var\(--(\w+)\)/g,(_,k)=>NETC[k])+'</svg>':'';
+  await informePDF({doc:X.d,nombre:X.nombre,fecha:X.hora,filtro:{n:cxT?CXN[cxT]:'todas',k:X.CX.filter(c=>cxF(c,cxT)).length},red});
+  m.textContent='Listo: el informe quedó en tus descargas.'}
+ catch(e){m.classList.add('al');m.textContent='No se pudo crear el PDF. Revisa tu conexión y vuelve a intentar.';console.error(e)}
+ finally{b.disabled=false}}
 new ResizeObserver(()=>{if(lastX)drawNet(lastX)}).observe($('#net'));
 
 function go(v){v=String(v||'').trim();if(!v)return;const d=norm(v);if(/^\d[\d.\-\s]*$/.test(v)&&d.length>=5)consultar(d).catch(x=>status('Error: '+x.message));else candidatos(v).catch(x=>status('Error: '+x.message))}
