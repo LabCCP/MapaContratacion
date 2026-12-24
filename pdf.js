@@ -10,13 +10,20 @@ const imagen=src=>new Promise((ok,mal)=>{const i=new Image();i.onload=()=>ok(i);
 // las letras estándar del PDF solo cubren el alfabeto latino occidental
 const limpio=s=>String(s??'').normalize('NFC').replace(/[‘’‚′]/g,"'").replace(/[“”„″]/g,'"').replace(/[‐-―−]/g,'-').replace(/…/g,'...').replace(/•/g,'·').replace(/[\u00a0\u2000-\u200a\u202f]/g,' ').replace(/[\u200b-\u200f\u00ad\ufeff]/g,'')
  .replace(/[^\n\x20-\x7e\u00a1-\u00ff]/g,c=>{const b=c.normalize('NFD').replace(/[\u0300-\u036f]/g,'');return /^[\x20-\x7e]+$/.test(b)?b:/\s/.test(c)?' ':'?'});
+// Las cédulas de personas naturales no van en el PDF; el NIT de las empresas sí.
+const esNit=d=>/^[89]\d{8}$/.test(d),OCULTO='[documento omitido]';
+let CED=new Set();
+const digitos=t=>t.replace(/\D/g,'').replace(/^0+/,'');
+const sinCed=t=>String(t??'').replace(/(^|\n)Doc\. [\d.]+/g,'$1')
+ .replace(/(\bc\.? ?c\.?|c[ée]dula[^\d\n]{0,40}|identificad[oa][^\d\n]{0,40})([^\d\n]{0,8})(\d[\d.,]{4,}\d)/gi,(m,a,b,n)=>esNit(digitos(n).slice(0,9))&&digitos(n).length>8&&digitos(n).length<11?m:a+b+OCULTO)
+ .replace(/(\$ ?)?\d[\d.,]{3,}\d/g,(m,peso)=>{const n=digitos(m);return !peso&&(CED.has(n)||CED.has(n.slice(0,-1))&&n.length>6)?OCULTO:m});
 // texto de un elemento, con saltos de línea donde la página los muestra
 function texto(n){let o='';n.childNodes.forEach(c=>{
  if(c.nodeType===3)o+=c.nodeValue.replace(/\s+/g,' ');
  else if(c.nodeType===1){if(c.tagName==='BR'){o+='\n';return}
   if(c.matches('button')||(c.matches('a')&&/^(Ver red|Buscar este nombre|expediente|Ver pestaña)$/.test(c.textContent.trim())))return;
   const t=texto(c);o+=c.matches('div,p')?'\n'+t+'\n':c.matches('.tag')?'['+t+']':t}});
- return limpio(o).replace(/ *· *(?=\n|$)/g,'').replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n+/g,'\n').replace(/ {2,}/g,' ').trim()}
+ return sinCed(limpio(o).replace(/ *· *(?=\n|$)/g,'').replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n+/g,'\n').replace(/ {2,}/g,' ').trim()).replace(/\n+/g,'\n').trim()}
 const enlace=td=>{const a=[...td.querySelectorAll('a')].find(a=>/^https:\/\//.test(a.getAttribute('href')||''));return a?a.href:''};
 // si no caben todas, primero las filas con alerta; siempre en el orden de la página
 function recorta(filas){if(filas.length<=MAXF)return filas;const s=new Set(filas.filter(f=>f.al).slice(0,MAXF));for(const f of filas){if(s.size>=MAXF)break;s.add(f)}return filas.filter(f=>s.has(f))}
@@ -24,6 +31,8 @@ const leeTabla=t=>({cab:[...t.querySelectorAll('thead th')].map(texto),filas:[..
 
 window.informePDF=async function({doc,nombre,fecha,filtro,red}){
  // todo lo que se lee de la página se toma aquí, de una vez, por si se inicia otra consulta mientras se arma
+ CED=new Set([doc,...[...document.querySelectorAll('#out a[data-d]')].map(a=>a.dataset.d)].filter(d=>!esNit(d)));
+ const natural=!esNit(doc);nombre=sinCed(nombre);
  const ficha=[...document.querySelectorAll('#ficha > p')].slice(1).filter(p=>p.id!=='pdfm'&&!p.querySelector('.badge')).map(p=>({t:texto(p),al:p.classList.contains('al'),b:/^\s*<b>[^<]*:<\/b>/.test(p.innerHTML)})).filter(p=>p.t);
  const sellos=[...document.querySelectorAll('#ficha .badge')].map(b=>({t:texto(b),al:b.classList.contains('al')}));
  const cifras=[...document.querySelectorAll('#kp .kpi')].map(k=>({v:texto(k.querySelector('b')),l:texto(k.querySelector('span')),al:k.classList.contains('al')}));
@@ -35,14 +44,14 @@ window.informePDF=async function({doc,nombre,fecha,filtro,red}){
   else if(e.matches('details')){const s=texto(e.querySelector('summary')),t=e.querySelector('table');if(!t){vacias.push(s.replace(/ \(0\)$/,''));return}
    const n=e.querySelector(':scope > p.mut');partes.push({t:s,total:+(/\(([\d.]+)\)$/.exec(s)||[0,'0'])[1].replace(/\./g,''),nota:n&&!/^Se muestran 500 filas/.test(n.textContent)?texto(n):'',...leeTabla(t)})}});
  const pie=[...document.querySelectorAll('footer p')].map(texto);
- const liga=location.origin+location.pathname+'#d='+doc;
+ const liga=location.origin+location.pathname+(natural?(/^Sin nombre/.test(nombre)?'':'#q='+encodeURIComponent(nombre)):'#d='+doc);
 
  await cargar();
  const [sim,tex,dib]=await Promise.all([imagen('labccp-simbolo.png'),imagen('labccp-texto.png'),red?imagen('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(red)):null]);
  const P=new window.jspdf.jsPDF({unit:'mm',format:'letter',compress:true});
  const W=P.internal.pageSize.getWidth(),H=P.internal.pageSize.getHeight(),M=14,A=W-2*M,TOPE=24,FIN=H-19;
  const cuando=fecha.toLocaleString('es-CO',{timeZone:'America/Bogota',day:'numeric',month:'long',year:'numeric',hour:'numeric',minute:'2-digit'});
- P.setProperties({title:limpio('Informe de consulta: '+nombre+' ('+doc+')'),author:'LabCCP',subject:'Buscador de redes de contratación pública',creator:'LabCCP'});P.setLanguage('es-CO');
+ P.setProperties({title:limpio('Informe de consulta: '+nombre+(natural?'':' ('+doc+')')),author:'LabCCP',subject:'Buscador de redes de contratación pública',creator:'LabCCP'});P.setLanguage('es-CO');
  let y=0;
  const color=c=>P.setTextColor(...c);
  const letra=(t,b)=>{P.setFont('helvetica',b?'bold':'normal');P.setFontSize(t)};
@@ -55,7 +64,8 @@ window.informePDF=async function({doc,nombre,fecha,filtro,red}){
  P.setTextColor(255,255,255);letra(13,true);P.text('Informe de consulta',W-M,14,{align:'right'});letra(8.5);P.text('Buscador de redes de contratación pública',W-M,19.5,{align:'right'});
  y=39;
  parrafo(nombre,{s:17,b:true,c:VERDE,d:1});
- parrafo(`${/^[89]\d{8}$/.test(doc)?'NIT':'Documento'} ${doc} · Consulta hecha el ${cuando} (hora de Colombia)`,{c:GRIS,d:3});
+ parrafo(`${natural?'':'NIT '+doc+' · '}Consulta hecha el ${cuando} (hora de Colombia)`,{c:GRIS,d:natural?.5:3});
+ if(natural)parrafo('La consulta se hizo por número de documento. Se omite aquí por protección de datos: otra persona puede tener el mismo nombre.',{s:8,c:GRIS,d:3});
  {const t='Una coincidencia es una alerta para verificar, no una prueba de irregularidad. Este informe se generó de forma automática con datos abiertos oficiales: no es un certificado, un concepto jurídico ni una acusación del LabCCP. Los homónimos y los errores de digitación son frecuentes; antes de afirmar algo, verifica en el expediente, RUES y SIGEP.';
   letra(8.5);const L=P.splitTextToSize(t,A-9),h=L.length*3.9+5;P.setFillColor(...ZONA);P.rect(M,y,A,h,'F');P.setFillColor(...CLARO);P.rect(M,y,1.4,h,'F');color(TINTA);P.text(L,M+5,y+5.2,{lineHeightFactor:1.3});y+=h+4}
  // sellos
@@ -92,14 +102,16 @@ window.informePDF=async function({doc,nombre,fecha,filtro,red}){
  // notas
  titulo('Cómo leer este informe');
  pie.forEach(t=>parrafo(t.replace(/^Cómo leer esta página\. /,'').replace(/ Esta página no guarda ni envía a terceros.*$/,''),{s:8,c:GRIS}));
+ parrafo('Por protección de datos personales, este PDF omite las cédulas de las personas naturales. Las empresas y entidades conservan su NIT.',{s:8,c:GRIS});
  parrafo('Los datos corresponden al momento de la consulta y pueden cambiar o corregirse después. Consulta la versión vigente en:',{s:8,b:true,d:.3});
  cabe(5);letra(8);color([47,127,193]);P.textWithLink(liga,M,y+3,{url:liga});y+=6;
  // encabezado y pie de cada página
  const n=P.getNumberOfPages();
  for(let i=1;i<=n;i++){P.setPage(i);
-  if(i>1){P.setFillColor(...VERDE);P.rect(0,0,W,14,'F');P.setFillColor(...CLARO);P.rect(0,14,W,.7,'F');P.addImage(sim,'PNG',M,3.5,7.3,7);P.addImage(tex,'PNG',M+9.3,4.6,15.3,5);P.setTextColor(255,255,255);letra(8);P.text(P.splitTextToSize(limpio(nombre),A-60)[0]+' · '+doc,W-M,8.4,{align:'right'})}
+  if(i>1){P.setFillColor(...VERDE);P.rect(0,0,W,14,'F');P.setFillColor(...CLARO);P.rect(0,14,W,.7,'F');P.addImage(sim,'PNG',M,3.5,7.3,7);P.addImage(tex,'PNG',M+9.3,4.6,15.3,5);P.setTextColor(255,255,255);letra(8);P.text(P.splitTextToSize(limpio(nombre),A-60)[0]+(natural?'':' · '+doc),W-M,8.4,{align:'right'})}
   P.setDrawColor(...LINEA);P.setLineWidth(.2);P.line(M,H-14,W-M,H-14);letra(7);color(GRIS);P.text('Una coincidencia es una alerta para verificar, no una prueba. Fuente: datos abiertos oficiales. Consulta: '+cuando,M,H-10);P.text(`Página ${i} de ${n}`,W-M,H-10,{align:'right'})}
  const dia=fecha.toLocaleDateString('en-CA',{timeZone:'America/Bogota'});
- P.save(`informe_labccp_${doc}_${dia}.pdf`);
+ const id=natural?nombre.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z]+/g,'-').replace(/^-|-$/g,'').slice(0,60):doc;
+ P.save(`informe_labccp_${id}_${dia}.pdf`);
 };
 }
