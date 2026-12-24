@@ -100,14 +100,14 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <p>Quienes declararon como servidores públicos ante Función Pública desde el 28 de diciembre de 2020. Figurar aquí no es una señal de irregularidad.</p>
 <nav><a href="./">Tablero de contratación</a><a href="buscador.html">Buscador de redes</a><a href="entidades.html">Entidades públicas</a><a href="pep.html">Personas expuestas (PEP)</a><a href="financiadores.html">Financiadores de campaña</a><a href="relaciones.html">Relaciones</a><a href="funcionarios.html" aria-current="page">Funcionarios públicos</a></nav>
 </header>
-<style>button.sec{font:600 15px Inter,sans-serif;margin:0}#fbe .bar,#fbc .bar{grid-template-columns:minmax(0,17em) minmax(0,1fr) auto}@media(max-width:600px){#fbe .bar,#fbc .bar{grid-template-columns:minmax(0,11em) minmax(0,1fr) auto}}</style>
+<style>.cb{position:relative;display:grid;gap:4px}.cb input{width:100%;padding-right:44px}#feb{position:absolute;right:1px;bottom:1px;width:42px;min-height:42px;padding:0;background:none;color:var(--mut)}#fel{position:absolute;z-index:5;top:100%;left:0;right:0;margin:4px 0 0;padding:4px;list-style:none;max-height:320px;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 24px #0003}#fel li{display:flex;justify-content:space-between;gap:12px;padding:9px 10px;border-radius:5px;font-size:14px;cursor:pointer}#fel li[role=presentation]{cursor:default;color:var(--mut);font-size:13px}#fel li em{font-style:normal;color:var(--mut)}#fel li[aria-selected=true],#fel li[role=option]:hover{background:var(--zone)}button.sec{font:600 15px Inter,sans-serif;margin:0}#fbe .bar,#fbc .bar{grid-template-columns:minmax(0,17em) minmax(0,1fr) auto}@media(max-width:600px){#fbe .bar,#fbc .bar{grid-template-columns:minmax(0,11em) minmax(0,1fr) auto}}</style>
 <main class="band">
 <p class="mut" id="fcorte" role="status">Cargando la lista…</p>
 <div class="prog" id="fbar"><i></i></div>
 <div class="kpis" id="fk"></div>
 <form id="ff" class="filters" style="margin-top:14px">
 <label style="flex:2 1 260px">Nombre o cédula<input id="fn" autocomplete="off" placeholder="Ej.: María Rodríguez"></label>
-<label style="flex:2 1 220px">Entidad<input id="fe" autocomplete="off" placeholder="Ej.: Alcaldía de Pereira"></label>
+<div class="cb" style="flex:2 1 260px"><label for="fe">Entidad</label><input id="fe" role="combobox" aria-expanded="false" aria-controls="fel" aria-autocomplete="list" autocomplete="off" placeholder="Todas. Elige o escribe una"><button type="button" id="feb" tabindex="-1" aria-label="Ver la lista de entidades">▾</button><ul id="fel" role="listbox" aria-label="Entidades" hidden></ul></div>
 <label style="flex:1 1 180px">Cargo<input id="fc" autocomplete="off" placeholder="Ej.: secretario de despacho"></label>
 <label>Declaró en<select id="fy"><option value="">Cualquier año</option></select></label>
 <label>Tipo<select id="ft"><option value="">Todos</option><option value="s">Solo como servidor</option><option value="c">También como contratista</option><option value="r">Última declaración: retiro</option></select></label>
@@ -124,6 +124,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <footer>
 <p>Fuente: declaraciones de la Ley 2013 de 2019, <a href="https://www.datos.gov.co/d/83qu-fqy5" target="_blank" rel="noopener">conjunto 83qu-fqy5</a> de Función Pública en datos.gov.co. La lista es una copia con la fecha de corte indicada arriba. Las cédulas son las que publica esa misma fuente oficial. Esta página no guarda lo que consultas.</p>
 <p>Límites: no es la nómina completa del Estado, solo quienes declararon y marcaron que no eran contratistas. Esa casilla a veces se llena mal: la etiqueta «También contratista» avisa cuando la misma cédula declaró además como contratista. La lista también incluye a algunos particulares con funciones públicas, como notarios. Los años son los de las declaraciones, no los de ingreso o salida del cargo. Los homónimos son frecuentes: confirma siempre la identidad.</p>
+<p id="correcciones"><b>¿Ves un error o quieres pedir una corrección?</b> Escribe a <a href="mailto:contacto@labccp.com">contacto@labccp.com</a> con el enlace de la página y el dato que se debe revisar.</p>
 </footer>
 
 <script>
@@ -206,10 +207,31 @@ function pintar(){
   return `<tr><td>${esc(nomb(r.n))}${r.fl&2?' <span class="tag" title="La misma cédula también declaró como contratista">También contratista</span>':''}${r.fl&1?` <span class="tag" title="Declaración del ${esc(r.f)}">Declaró retiro</span>`:''}</td><td class="n">${esc(ced(r.d))}</td><td>${lug(j)}</td><td>${en(j)}${o.length?`<details style="border:0;padding:2px 0"><summary class="mut">${o.length===1?'1 puesto más':o.length+' puestos más'}</summary>${o.map(x=>`<div class="mem">${lug(x)}, ${en(x)} (${yrs(x.a,x.z)})</div>`).join('')}</details>`:''}</td><td class="n">${yrs(j.a,j.z)}</td><td style="white-space:nowrap">${norm(r.d).length>=5?`<a href="buscador.html#d=${esc(norm(r.d))}">Ver red</a>`:''}</td></tr>`}).join('')+'</tbody>';
  $('#fpag').hidden=P<2;$('#fpn').textContent=`Página ${num(page+1)} de ${num(P)}`;$('#fa').disabled=!page;$('#fs').disabled=page>=P-1;
 }
-$('#ff').onsubmit=e=>{e.preventDefault();filtrar()};$('#fy').onchange=$('#ft').onchange=filtrar;
+// lista de entidades: se abre completa (de mayor a menor) y se acota al escribir
+let EN=null,op=-1;const fe=$('#fe'),fel=$('#fel');
+const cerrar=()=>{fel.hidden=true;op=-1;fe.setAttribute('aria-expanded','false');fe.removeAttribute('aria-activedescendant')};
+function abrir(todas){
+ if(!F.length)return;
+ if(!EN){const n=new Array(EK.length).fill(0);for(const l of F)new Set(jobs(l).map(j=>j.e)).forEach(e=>e>=0&&n[e]++);EN=n.map((v,i)=>[i,v]).sort((a,b)=>b[1]-a[1]||(EK[a[0]]<EK[b[0]]?-1:1))}
+ const w=todas?[]:toks(fe.value),L=EN.filter(([i])=>hit(EK[i],w)),M=L.slice(0,200);op=-1;
+ fel.innerHTML=(fe.value?'<li role="option" id="feo0" data-v="">Todas las entidades</li>':'')+M.map(([i,v],k)=>`<li role="option" id="feo${k+1}" data-v="${esc(D.entidades[i])}"><span>${esc(cap(D.entidades[i]))}</span><em>${num(v)}</em></li>`).join('')+(L.length>200?`<li role="presentation">Se ven las 200 con más personas de ${num(L.length)}. Escribe para encontrar otra.</li>`:L.length?'':'<li role="presentation">Ninguna entidad coincide.</li>');
+ fel.hidden=false;fel.scrollTop=0;fe.setAttribute('aria-expanded','true');fe.removeAttribute('aria-activedescendant');
+}
+const elegir=li=>{fe.value=li.dataset.v?cap(li.dataset.v):'';cerrar();filtrar()};
+fe.oninput=()=>abrir();fe.onclick=()=>{if(fel.hidden)abrir(true)};fe.onblur=()=>setTimeout(cerrar,150);
+$('#feb').onmousedown=e=>{e.preventDefault();if(fel.hidden){fe.focus();abrir(true)}else cerrar()};
+fel.onmousedown=e=>e.preventDefault();fel.onclick=e=>{const li=e.target.closest('[role=option]');if(li)elegir(li)};
+fe.onkeydown=e=>{
+ if(e.key==='Escape'){cerrar();return}
+ if(e.key==='Enter'){if(!fel.hidden&&op>=0){e.preventDefault();elegir(fel.querySelectorAll('[role=option]')[op])}else cerrar();return}
+ if(e.key!=='ArrowDown'&&e.key!=='ArrowUp')return;e.preventDefault();if(fel.hidden)abrir(!fe.value);
+ const O=[...fel.querySelectorAll('[role=option]')];if(!O.length)return;op=(op+(e.key==='ArrowDown'?1:op<0?0:-1)+O.length)%O.length;
+ O.forEach((x,i)=>x.setAttribute('aria-selected',i===op));fe.setAttribute('aria-activedescendant',O[op].id);O[op].scrollIntoView({block:'nearest'});
+};
+$('#ff').onsubmit=e=>{e.preventDefault();cerrar();filtrar()};$('#fy').onchange=$('#ft').onchange=filtrar;
 $('#fx').onclick=()=>{$('#ff').reset();filtrar()};
 $('#fa').onclick=()=>{page--;pintar()};$('#fs').onclick=()=>{page++;pintar()};
-$('#fbe').onclick=e=>{const b=e.target.closest('[data-e]');if(b){$('#fe').value=b.dataset.e;filtrar()}};
+$('#fbe').onclick=e=>{const b=e.target.closest('[data-e]');if(b){$('#fe').value=cap(b.dataset.e);filtrar()}};
 $('#fbc').onclick=e=>{const b=e.target.closest('[data-c]');if(b){$('#fc').value=b.dataset.c;filtrar()}};
 const na=$('nav a[aria-current]');na.parentNode.scrollLeft=na.offsetLeft-20;
 cargar();
