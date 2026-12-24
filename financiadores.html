@@ -108,7 +108,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <label>Cargo<select id="nc"><option value="">Alcaldías y gobernaciones</option><option value="0">Alcaldía</option><option value="1">Gobernación</option></select></label>
 <label>Tipo de contrato<select id="np"><option value="">Todos</option><option value="1">Solo obra, suministro y otros (sin prestación de servicios)</option></select></label>
 <label>Buscar<input id="nq" placeholder="Financiador, elegido o municipio" style="width:16em"></label>
-<button class="sec" id="nx">Limpiar</button>
+<button type="button" class="sec" id="borrar">Borrar</button>
 </div>
 <div class="kpis" id="nk"></div>
 <div class="card" style="margin-top:16px"><h2>Por alcalde o gobernador elegido</h2><p class="sub">Toca una fila para ver solo sus financiadores.</p><div class="scroll" style="max-height:420px;overflow:auto"><table id="ne"></table></div></div>
@@ -154,7 +154,7 @@ function finDraw(){const F=FINS[$('#ny').value];const d=$('#nd').value,cg=$('#nc
  $('#nf').innerHTML=RS.length?'<thead><tr><th>Financiador</th><th>Elegido que financió</th><th>Aporte</th><th>Contratos</th><th>Valor</th><th>Directa</th><th>Sin prestación de servicios</th><th>Firmados por el elegido</th></tr></thead><tbody>'+RS.map(r=>{const C=F.C[r[2]];const nit=r[1].length===9&&/^[89]/.test(r[1]);const doc=esc(r[0]);return `<tr ${r[8]?'class="flag"':''}><td>${doc}<div class="mut">${nit?'NIT '+esc(r[1])+' · ':''}<a href="buscador.html#d=${esc(r[1])}">Ver red</a></div></td><td>${esc(C[0])}<div class="mut">${C[1]?'Gobernación de '+esc(C[3]):'Alcaldía de '+esc(C[2])+', '+esc(C[3])}</div></td><td class="n">${r[3]?mm(r[3]*1e6):'menos de $0,1 millones'}<div class="mut">${esc(TDO[r[4]]||'')}</div></td><td class="n">${num(r[5])}${r[11]>1?`<div class="mut">${r[11]} entidades</div>`:''}</td><td class="n">${mm(r[6]*1e6)}</td><td class="n">${num(r[7])}</td><td class="n">${r[8]?`<span class="al">${num(r[8])}</span> por ${mm(r[9]*1e6)}`:''}${r[1]==='900192711'?'<div class="mut">Es el valor de un proyecto de vivienda adjudicado por licitación; figura con $0 pagado.</div>':''}</td><td class="n">${r[10]?num(r[10]):''}</td></tr>`}).join('')+'</tbody>':'<tbody><tr><td>Sin financiadores listados con estos filtros.</td></tr></tbody>'}
 $('#ny').onchange=()=>{nSel=-1;finFill();finDraw()};
 ['nd','nc','np'].forEach(i=>$('#'+i).onchange=()=>{nSel=-1;finDraw()});$('#nq').oninput=()=>{nSel=-1;finDraw()};
-$('#nx').onclick=()=>{$('#nd').value='';$('#nc').value='';$('#np').value='';$('#nq').value='';nSel=-1;finDraw()};
+$('#borrar').onclick=()=>{$('#ny').value='2023';finFill();$('#nc').value='';$('#np').value='';$('#nq').value='';nSel=-1;finDraw();$('#nq').focus()};
 $('#ne').onclick=e=>{const tr=e.target.closest('tr[data-e]');if(tr){const i=+tr.dataset.e;nSel=nSel===i?-1:i;finDraw()}};
 finFill();finDraw();
 

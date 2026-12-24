@@ -32,6 +32,7 @@ main{padding-block:26px 10px}
 main h2{font-size:28px}
 .lead{color:var(--mut);max-width:76ch;margin:8px 0 16px}
 .fl{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-bottom:14px}
+.fl button{font:600 15px Inter,sans-serif;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:var(--zone);color:var(--ink);cursor:pointer}
 .fl label{font-size:13px;color:var(--mut);display:grid;gap:3px}
 input[type=search],select{font:16px Inter,sans-serif;height:44px;padding:0 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);max-width:100%}
 .fl .ck{display:flex;gap:8px;align-items:center;min-height:44px;font-size:14px;color:var(--ink)}.ck input{width:20px;height:20px;accent-color:var(--ac)}
@@ -65,7 +66,7 @@ footer .g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px}fo
 <div class="bars" id="bars"></div></div></div></header>
 <div class="note"><div class="w"><p><b>Aparecer aquí no significa haber cometido una falta.</b> Son relaciones para verificar en el expediente, no pruebas de irregularidad. Que un equipo se mueva con su jefe o que alguien pase de contratista a funcionario suele ser legal.</p></div></div>
 <main class="w"><h2 id="tt"></h2><p class="lead" id="ld"></p>
-<div class="fl" id="fl"><label>Buscar<input type="search" id="q" placeholder="Nombre, cédula, NIT o entidad"></label><label>Departamento<select id="dp"></select></label><label>Ordenar por<select id="so"></select></label></div>
+<div class="fl" id="fl"><label>Buscar<input type="search" id="q" placeholder="Nombre, cédula, NIT o entidad"></label><label>Departamento<select id="dp"></select></label><label>Ordenar por<select id="so"></select></label><button type="button" class="sec" id="borrar">Borrar</button></div>
 <div class="grid"><div><div class="list" id="li" aria-label="Casos"><p class="more">Cargando los casos…</p></div><p class="more" id="ct"></p></div><section class="det" id="de" aria-live="polite"></section></div></main>
 <footer><div class="w g"><div><h3>De dónde sale</h3><p>SECOP II Contratos (datos.gov.co, jbjy-vk9h), con corte al 21 de diciembre de 2026, e integrantes de consorcios (ceth-n4bn). «Funcionario» es quien figura como ordenador del gasto o supervisor; algunos supervisores pueden ser contratistas o interventores.</p></div>
 <div><h3>Cómo se cruzó</h3><p>Por cédula o NIT, y solo cuando el nombre también coincide. Las cédulas son las que publica SECOP II; si un número aparece con nombres distintos, no se muestra. Las cuentas de una misma entidad se cuentan como una. «Lo siguió» exige que el primer contrato en la entidad nueva sea posterior al último en la anterior.</p></div>
@@ -126,7 +127,7 @@ function go(k){cur={cf:'ent',fc:'ex'}[k]||k;const x=K.find(y=>y.k===k);for(const
  sel=null;$('li').scrollTop=0;draw()}
 $('bars').onclick=e=>{const b=e.target.closest('button');if(b){go(b.dataset.k);if(innerWidth<821)$('tt').scrollIntoView()}};
 $('li').onclick=e=>{const b=e.target.closest('button');if(b){sel=R[+b.dataset.i];const y=$('li').scrollTop;draw();$('li').scrollTop=y;if(innerWidth<821)$('de').scrollIntoView()}};
-$('q').oninput=draw;for(const i of['dp','so'])$(i).onchange=draw;
+$('q').oninput=draw;$('borrar').onclick=()=>{$('q').value='';$('dp').value='';$('so').selectedIndex=0;sel=null;$('li').scrollTop=0;draw();$('q').focus()};for(const i of['dp','so'])$(i).onchange=draw;
 fetch('relaciones.json').then(r=>r.json()).then(A=>{for(const r of A){r.h=hay(r);(D[r.t]??=[]).push(r)}go('emp')}).catch(()=>{$('li').innerHTML='<p class="more">No se pudieron cargar los casos. Recarga la página.</p>'});
 }
 </script></body></html>

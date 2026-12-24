@@ -103,7 +103,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <main class="band">
 <p class="mut">Busca por nombre, cédula, entidad o cargo, con o sin tildes. Consulta en vivo en datos.gov.co.</p>
 <div class="kpis" id="k2"></div>
-<form id="pf" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"><input id="pq" placeholder="Nombre, cédula, entidad o cargo. Ej.: alcalde, Concejo de Medellín" autocomplete="off" aria-label="Nombre, cédula, entidad o cargo" style="flex:1 1 280px"><button type="submit">Buscar</button></form>
+<form id="pf" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px"><input id="pq" placeholder="Nombre, cédula, entidad o cargo. Ej.: alcalde, Concejo de Medellín" autocomplete="off" aria-label="Nombre, cédula, entidad o cargo" style="flex:1 1 280px"><button type="submit">Buscar</button><button type="button" class="sec" id="borrar">Borrar</button></form>
 <p id="pst" class="mut" role="status"></p>
 <div class="grid2">
 <div class="card"><h2 id="ptit">Resultados</h2><div class="scroll" style="max-height:520px;overflow:auto"><table id="ptab"></table></div></div>
@@ -215,6 +215,8 @@ async function buscarPep(txt){
   $('#pst').textContent=full?'Se muestran los primeros 500 registros. Agrega otra palabra para acotar.':L.length?(doc?'Registros de la cédula consultada. «Ver red» cruza sus contratos.':'Da igual escribir con o sin tildes. Los homónimos son frecuentes: confirma en la hoja de vida.'):(doc?'Esa cédula no aparece en el registro PEP. Puedes consultarla en el Buscador de redes.':'Sin resultados. Prueba con menos palabras.');
  }catch(e){if(my===pr)$('#pst').textContent='No respondió datos.gov.co ('+e.message+'). Intenta de nuevo.'}
 }
+const VAC='<tbody><tr><td class="mut">Escribe un nombre, una entidad o un cargo y pulsa Buscar.</td></tr></tbody>';
+$('#borrar').onclick=()=>{pr++;$('#pq').value='';$('#pst').textContent='';$('#ptit').textContent='Resultados';$('#ptab').innerHTML=VAC;$('#pq').focus()};
 $('#pf').onsubmit=e=>{e.preventDefault();buscarPep($('#pq').value)};
 $('#bcar').onclick=e=>{const b=e.target.closest('[data-c]');if(b){$('#pq').value=b.dataset.c;buscarPep(b.dataset.c)}};
 async function loadP(){

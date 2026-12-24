@@ -107,7 +107,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <label>Orden<select id="fo"><option value="">Nacional y territorial</option></select></label>
 <label>Sector<select id="fs"><option value="">Todos los sectores</option></select></label>
 <label>Entidad contiene<input id="fq" placeholder="p. ej. MINISTERIO" style="width:16em"></label>
-<button class="sec" id="fx" type="button">Limpiar</button>
+<button type="button" class="sec" id="borrar">Borrar</button>
 </div>
 <div class="kpis" id="k1"></div>
 <div class="grid2">
@@ -187,7 +187,7 @@ function drawE(){
  $('#ent').innerHTML='<thead><tr><th>Entidad</th><th>Orden</th><th>Sector</th><th>Servidores</th><th>Mujeres</th><th>Con posgrado</th><th>Salario promedio</th></tr></thead><tbody>'+L.slice(0,300).map(e=>`<tr data-c="${esc(e.cod)}" style="cursor:pointer" tabindex="0"><td>${esc(e.n)}</td><td>${esc(cap(e.orden))}</td><td>${esc(cap(e.sector))}</td><td class="n">${num(e.t)}</td><td class="n">${pc(e.m,e.t)}</td><td class="n">${pc(e.pos,e.t)}</td><td class="n">${e.sal?money(e.sal):''}</td></tr>`).join('')+'</tbody>'+(L.length>300?`<tfoot><tr><td colspan="7" class="mut">Se muestran las 300 más grandes de ${num(L.length)}. Usa los filtros para acotar.</td></tr></tfoot>`:'');
 }
 ['fo','fs'].forEach(i=>$('#'+i).onchange=drawE);$('#fq').oninput=drawE;
-$('#fx').onclick=()=>{$('#fo').value='';$('#fs').value='';$('#fq').value='';drawE()};
+$('#borrar').onclick=()=>{$('#fo').value='';$('#fs').value='';$('#fq').value='';dr++;$('#det').hidden=true;drawE();$('#fq').focus()};
 $('#bsec').onclick=e=>{const b=e.target.closest('[data-s]');if(b){const v=b.dataset.s;$('#fs').value=$('#fs').value===v?'':v;drawE()}};
 const pick=e=>{const tr=e.target.closest('tr[data-c]');if(tr)detalle(tr.dataset.c)};
 $('#ent').onclick=pick;$('#ent').onkeydown=e=>{if(e.key==='Enter')pick(e)};
