@@ -305,10 +305,13 @@ async function consultar(d){
  let nameRows=[],prov=[],corto=false;
  if(toks.length>=2)try{prov=(await soda('983a-bsim',{'$select':'can_identificacion,nombre_candidato,cnd_nombre,org_nombre,nombre_persona,nombre_gasto,gas_valor','$where':toks.map(t=>`upper(nombre_persona) like ${sq(pat(t))}`).join(' and '),'$limit':1000})).filter(r=>sameName(nombre,r.nombre_persona))}catch(e){errs.push('Gastos de campaña 2022 por nombre')}
  if(my!==run)return;
+ const GR='nombre_representante_legal_grupo',gsel={'$select':'codigo_grupo,'+GR,'$group':'codigo_grupo,'+GR,'$limit':20000};
+ const formasN=[...new Set([...variantes(nombre),...VN0.filter(x=>mismo(x.n,nombre)).map(x=>x.n.toUpperCase())])];
+ const gNom=!esEmp&&toks.length>=3?pool([()=>soda('ceth-n4bn',{...gsel,'$where':inq(`upper(${GR})`,formasN)}),()=>soda('ceth-n4bn',{...gsel,'$where':toks.map(t=>`upper(${GR}) like ${sq(pat(t))}`).join(' and ')},15000)]):null;
  if(!esEmp&&toks.length>=3){status('Paso 2 de 6: buscando contratos donde figura por nombre como representante legal. Puede tardar 20 segundos…');
   // dos caminos: coincidencia exacta con las formas usuales del nombre (rápida) y barrido por patrón, con tope de tiempo
-  const NR='nombre_representante_legal',esc2=[...new Set([...variantes(nombre),...VN0.filter(x=>mismo(x.n,nombre)).map(x=>x.n.toUpperCase())])];
-  const [ex,ba]=await pool([()=>soda('jbjy-vk9h',{'$select':S2SEL,'$where':inq(`upper(${NR})`,esc2),'$limit':5000}),()=>soda('jbjy-vk9h',{'$select':S2SEL,'$where':toks.map(t=>`upper(${NR}) like ${sq(pat(t))}`).join(' and '),'$limit':5000},20000)]);
+  const NR='nombre_representante_legal';
+  const [ex,ba]=await pool([()=>soda('jbjy-vk9h',{'$select':S2SEL,'$where':inq(`upper(${NR})`,formasN),'$limit':5000}),()=>soda('jbjy-vk9h',{'$select':S2SEL,'$where':toks.map(t=>`upper(${NR}) like ${sq(pat(t))}`).join(' and '),'$limit':5000},15000)]);
   if(!Array.isArray(ex)&&!Array.isArray(ba))errs.push('SECOP II por nombre de representante');else if(!Array.isArray(ba))corto=true;
   nameRows=[...new Map(flat([ex,ba]).map(r=>[r.id_contrato,r])).values()];
   if(my!==run)return;
@@ -333,7 +336,7 @@ async function consultar(d){
  // el NIT del integrante a veces trae pegado el dígito de verificación
  const idv=flat(ids.map(n=>/^[89]\d{8}$/.test(n)?[n,...'0123456789'.split('').map(x=>n+x)]:[n]));
  const gq=[()=>soda('ceth-n4bn',{'$select':'codigo_grupo,nit_participante','$where':inq('nit_participante',idv),'$limit':50000})];
- if(!esEmp&&toks.length>=3)gq.push(()=>soda('ceth-n4bn',{'$select':'codigo_grupo,nombre_representante_legal_grupo','$where':toks.map(t=>`upper(nombre_representante_legal_grupo) like ${sq(pat(t))}`).join(' and '),'$group':'codigo_grupo,nombre_representante_legal_grupo','$limit':20000}));
+ if(gNom)gq.push(async()=>{const r=await gNom;if(!r.some(Array.isArray))throw new Error('grupos por nombre');if(!Array.isArray(r[1]))corto=true;return flat(r)});
  const g0=await pool(gq);if(my!==run)return;
  if(nerr(g0))errs.push('Grupos de proveedores');
  const byPart=new Set(Array.isArray(g0[0])?g0[0].filter(x=>regIds.has(nit9(x.nit_participante))).map(x=>x.codigo_grupo):[]);
@@ -539,7 +542,7 @@ function render(X){lastX=X;const nPub=X.C.filter(c=>c.via==='pub').length;const{
  ${ok('s2o').length?`<p>Además, firmó como ordenador del gasto o supervisó <b>${ok('s2o').reduce((s,r)=>s+(+r.n||0),0).toLocaleString('es-CO')}</b> contratos de otros por <b>${mm(ok('s2o').reduce((s,r)=>s+(+r.v||0),0))}</b>.</p>`:''}
  ${ROL.length?'<p><b>Cambios de rol:</b><br>'+ROL.slice(0,4).map(r=>esc(r.txt)).join('<br>')+(ROL.length>4?'<br>y '+(ROL.length-4)+' más, abajo.':'')+'</p>':''}
  ${errs.length?'<p class="al">No respondieron: '+esc([...new Set(errs)].join(', '))+'. El resultado puede estar incompleto: vuelve a consultar.</p>':''}
- ${X.corto?'<p class="mut">datos.gov.co respondió lento: las empresas que representa se buscaron solo por las formas usuales de escribir su nombre. Consulta de nuevo para la búsqueda amplia.</p>':''}
+ ${X.corto?'<p class="mut">datos.gov.co respondió lento: las empresas y consorcios que representa se buscaron solo por las formas usuales de escribir su nombre. Consulta de nuevo para la búsqueda amplia.</p>':''}
  ${totalG>MAXG?`<p class="mut">Tiene ${totalG} grupos; se analizaron los primeros ${MAXG}.</p>`:''}
  <p class="mut">Coincidencia por documento. Antes de afirmar algo, verifica en el expediente, RUES y SIGEP.</p>
  <p><button type="button" class="sec" id="csv">Descargar contratos (CSV)</button> <button type="button" class="sec" id="csvx">Descargar conexiones (CSV)</button></p>`;
