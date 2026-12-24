@@ -5,13 +5,13 @@ Uso: python3 generar.py SALIDA.json [ANTERIOR.json]   (solo biblioteca estándar
 Niveles: A = posible inhabilidad o conflicto que la entidad debería descartar antes de contratar;
          M = patrón de red o antecedente; C = contexto, solo acompaña a una señal A o M.
 """
-import json, os, re, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
+import gzip, http.client, json, os, re, sys, threading, time, unicodedata, urllib.parse, urllib.request
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 
 RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-API = 'https://www.datos.gov.co/resource/'
+HOST = 'www.datos.gov.co'
 HOY = (datetime.now(timezone.utc) - timedelta(hours=5)).date()
 GRANDES = {'MEDELLIN', 'CALI', 'SANTIAGO DE CALI', 'BARRANQUILLA', 'CARTAGENA', 'CARTAGENA DE INDIAS', 'CUCUTA', 'SAN JOSE DE CUCUTA', 'BUCARAMANGA', 'IBAGUE', 'SOLEDAD', 'SOACHA', 'BELLO',
            'PEREIRA', 'SANTA MARTA', 'VILLAVICENCIO', 'MONTERIA', 'VALLEDUPAR', 'MANIZALES', 'PASTO', 'SAN JUAN DE PASTO', 'NEIVA', 'ARMENIA', 'POPAYAN', 'SINCELEJO', 'PALMIRA', 'ITAGUI', 'ENVIGADO',
@@ -27,19 +27,43 @@ def log(*a): print(f'[{time.time() - T0:5.0f}s]', *a, flush=True)
 
 
 # ---------- consultas ----------
+hilo = threading.local()
+
+
+def conexion():
+    """Una conexión por hilo, que se reutiliza: abrir cientos seguidas hace que datos.gov.co deje de contestar."""
+    c = getattr(hilo, 'c', None)
+    if c is None:
+        proxy = urllib.request.getproxies().get('https')
+        if proxy:
+            u = urllib.parse.urlsplit(proxy); c = http.client.HTTPSConnection(u.hostname, u.port, timeout=15); c.set_tunnel(HOST, 443)
+        else: c = http.client.HTTPSConnection(HOST, timeout=15)
+        c.connect(); c.sock.settimeout(110); hilo.c = c
+    return c
+
+
 def soda(ds, **q):
-    url = API + ds + '.json?' + urllib.parse.urlencode({'$' + k: v for k, v in q.items()})
-    for i in range(5):
+    ruta = f'/resource/{ds}.json?' + urllib.parse.urlencode({'$' + k: v for k, v in q.items()})
+    for i in range(6):
         try:
-            with urllib.request.urlopen(url, timeout=110) as r: return json.load(r)
-        except (urllib.error.URLError, TimeoutError, ConnectionError, json.JSONDecodeError) as e:
-            if isinstance(e, urllib.error.HTTPError) and e.code in (400, 404): raise RuntimeError(e.read()[:300])
-            if i == 4: raise
-            time.sleep(3 * (i + 1))
+            c = conexion(); c.request('GET', ruta, headers={'Accept': 'application/json', 'Accept-Encoding': 'gzip'})
+            r = c.getresponse(); b = r.read()
+            if r.getheader('Content-Encoding') == 'gzip': b = gzip.decompress(b)
+            if r.status in (400, 404): raise RuntimeError(b[:300])
+            if r.status != 200: raise OSError(f'HTTP {r.status}')
+            return json.loads(b)
+        except (OSError, http.client.HTTPException, ValueError, EOFError) as e:
+            if getattr(hilo, 'c', None): hilo.c.close()
+            hilo.c = None
+            if i == 5: raise
+            if i: log(f'reintento {i} {ds} {type(e).__name__} {str(e)[:60]}'); time.sleep(2 * i)      # el primero suele ser una conexión que el servidor cerró por inactiva
+
+
+POZO = ThreadPoolExecutor(8)
 
 
 def varios(fs):
-    with ThreadPoolExecutor(8) as ex: return list(ex.map(lambda f: f(), fs))
+    return list(POZO.map(lambda f: f(), fs))
 
 
 def lista(vals): return '(' + ','.join("'" + str(v).replace("'", "''") + "'" for v in vals) + ')'
