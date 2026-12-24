@@ -78,6 +78,7 @@ header{padding-bottom:0}
 .mem{font-size:13px;color:var(--mut)}
 .leg{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--mut);margin-top:6px}
 .leg i{display:inline-block;width:10px;height:10px;margin-right:4px;vertical-align:middle}
+.blo{font:600 22px/1.2 'Space Grotesk',Inter,sans-serif;margin:26px 0 8px}.cxf{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.cxf button{min-height:40px}.cxf button[aria-pressed=true]{background:var(--co);color:#fff}
 footer{padding:18px max(4vw,16px);font-size:13px;color:var(--mut);max-width:1320px;margin:0 auto}
 /* Marca LabCCP: verde bosque #1B4332, verde claro #6BB442, blanco */
 :root{--bg:light-dark(#fff,#0c1a14);--ink:light-dark(#10231a,#e6efe9);--mut:light-dark(#4d5f55,#9db3a6);--zone:light-dark(#eef5ee,#13271e);--line:light-dark(#d3e2d6,#27443a);--co:#1B4332;--co2:light-dark(#1B4332,#6BB442);--ac:#6BB442}
@@ -103,20 +104,21 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <main class="band">
 <form id="f"><input id="q" placeholder="Cédula, NIT o nombre de persona o empresa" autocomplete="off" aria-label="Cédula, NIT o nombre"><button type="submit">Consultar</button><button type="button" class="sec" id="cfg" aria-label="Opciones">Opciones</button></form>
 <div id="tok" hidden style="margin-top:8px"><label>Token de aplicación de datos.gov.co (opcional, evita límites de velocidad)<input id="tokv" autocomplete="off"></label></div>
-<p id="status" class="mut" role="status">Escribe una cédula o un NIT sin dígito de verificación. Si escribes un nombre, primero verás los documentos candidatos.</p>
+<p id="status" class="mut" role="status">Escribe una cédula o un NIT. Una sola consulta revisa contratos, funcionarios, declaraciones, campañas, sanciones y consorcios. Si escribes un nombre, primero verás los documentos candidatos.</p>
 <div id="cands" class="cand"></div>
 <div id="out" hidden>
 <div class="fgrid"><div class="ficha" id="ficha"></div>
 <div><div id="net"><svg role="img" aria-label="Red de relaciones"></svg></div>
-<div class="leg"><span><i style="background:var(--ink);border-radius:50%"></i>Consultado</span><span><i style="background:var(--co2)"></i>Sociedad vinculada</span><span><i style="background:#e08a12;transform:rotate(45deg)"></i>Socio de consorcio recurrente</span><span><i style="background:var(--mut);border-radius:50%"></i>Entidad contratante</span><span><i style="background:var(--al);border-radius:50%"></i>Con alerta</span></div></div></div>
+<div class="leg"><span><i style="background:var(--ink);border-radius:50%"></i>Consultado</span><span><i style="background:var(--co2)"></i>Sociedad vinculada</span><span><i style="background:#e08a12;transform:rotate(45deg)"></i>Socio de consorcio recurrente</span><span><i style="background:#2f7fc1;border-radius:50%"></i>Funcionario o contratista que se repite</span><span><i style="background:#8a5cc2;border-radius:50%"></i>Campaña</span><span><i style="background:var(--mut);border-radius:50%"></i>Entidad contratante</span><span><i style="background:var(--al);border-radius:50%"></i>Con alerta</span></div></div></div>
 <div class="kpis" id="kp"></div>
 <div id="src" style="margin-top:16px"></div>
 </div>
 </main>
 <footer>
 <p><b>Cómo leer esta página.</b> «Registro» es un dato tal como aparece en la fuente oficial. «Inferencia» es un vínculo deducido (por ejemplo, por nombre) que debe confirmarse en el expediente, RUES o SIGEP. Los homónimos y los errores de digitación son frecuentes.</p>
-<p>Fuentes: SECOP I y II (contratos, grupos de proveedores, multas), Tienda Virtual del Estado, Personas Expuestas Políticamente (Función Pública) y antecedentes SIRI (Procuraduría), todas publicadas en datos.gov.co. Esta página no guarda ni envía a terceros lo que consultas: tu navegador pregunta directamente a datos.gov.co.</p>
+<p>Fuentes: SECOP I y II (contratos, grupos de proveedores, multas), Tienda Virtual del Estado, Personas Expuestas Políticamente, puestos sensibles, entidades y declaraciones de la Ley 2013 (Función Pública), antecedentes SIRI (Procuraduría) y Cuentas Claras (CNE), todas publicadas en datos.gov.co. El cruce de financiadores que luego contrataron es de LabCCP, con datos de Cuentas Claras y Monitor Ciudadano. Esta página no guarda ni envía a terceros lo que consultas: tu navegador pregunta directamente a datos.gov.co.</p>
 <p>El valor mostrado en consorcios y uniones temporales es el valor total del contrato, no la parte del integrante. La composición de un grupo es la vigente en el registro y puede haber cambiado.</p>
+<p>Funcionario es quien figura como ordenador del gasto o supervisor. El 28% de los contratos de SECOP II no trae la cédula del ordenador y el 33% no trae la del supervisor: esos vínculos no se ven aquí.</p>
 </footer>
 
 <script>
@@ -150,15 +152,24 @@ $('#tokv').value=token;$('#cfg').onclick=()=>{$('#tok').hidden=!$('#tok').hidden
 $('#tokv').onchange=e=>{token=e.target.value.trim();try{localStorage.setItem('socrataToken',token)}catch(x){}};
 const status=t=>{$('#status').textContent=t};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-async function soda(id,params){
+async function soda(id,params,ms=60000){
  for(let i=0;;i++){
-  const r=await fetch(API+id+'.json?'+new URLSearchParams(params),{headers:token?{'X-App-Token':token}:{}});
-  if(r.ok)return r.json();
+  const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);let r;
+  try{r=await fetch(API+id+'.json?'+new URLSearchParams(params),{headers:token?{'X-App-Token':token}:{},signal:ac.signal});if(r.ok)return await r.json()}finally{clearTimeout(tm)}
   if(i<2&&(r.status===429||r.status>=500)){await wait(1500*(i+1));continue}
   throw new Error(id+' HTTP '+r.status)}
 }
 // comodín en vocales y N: encuentra igual con tilde, sin tilde o con Ñ; luego se confirma en el navegador
 const pat=w=>'%'+w.replace(/[AEIOUN]/g,'_')+'%';
+// formas de escribir un nombre con y sin tilde o Ñ: la búsqueda exacta es rápida, pero distingue tildes
+const TIL={A:'Á',E:'É',I:'Í',O:'Ó',U:'Ú'};
+const formas=t=>{const o=new Set([t]);let m;
+ if(/[AEIOU]N[AEIOU]/.test(t))o.add(t.replace(/([AEIOU])N([AEIOU])(?!.*[AEIOU]N[AEIOU])/,'$1Ñ$2'));
+ if(m=/^(.*)([AEIOU])([^AEIOU]+[EIA]Z)$/.exec(t))o.add(m[1]+TIL[m[2]]+m[3]);
+ if(m=/^(.*)I(A|AS|O|OS)$/.exec(t))o.add(m[1]+'Í'+m[2]);
+ if(m=/^(.*)([AEIOU])(N|S)$/.exec(t))o.add(m[1]+TIL[m[2]]+m[3]);
+ const F={ANGEL:'ÁNGEL',ALVARO:'ÁLVARO',ALVAREZ:'ÁLVAREZ',OSCAR:'ÓSCAR',HECTOR:'HÉCTOR',VICTOR:'VÍCTOR',CESAR:'CÉSAR',JOSE:'JOSÉ',MONICA:'MÓNICA',VELASQUEZ:'VELÁSQUEZ',AVILA:'ÁVILA',MUNOZ:'MUÑOZ',NUNEZ:'NÚÑEZ',IBANEZ:'IBÁÑEZ',ORDONEZ:'ORDÓÑEZ',PENA:'PEÑA',BOLIVAR:'BOLÍVAR',CARDENAS:'CÁRDENAS',MARQUEZ:'MÁRQUEZ',JULIAN:'JULIÁN'};if(F[t])o.add(F[t]);return [...o]};
+const variantes=(n,max=96)=>{let L=[''];nn(n).split(' ').forEach(t=>{const f=formas(t);L=L.length*f.length<=max?L.flatMap(x=>f.map(y=>(x+' '+y).trim())):L.map(x=>(x+' '+t).trim())});return L};
 const hasAll=(txt,ws)=>{const t=' '+nn(txt)+' ';return ws.every(w=>t.includes(w))};
 const sameName=(a,b)=>{const A=nn(a).split(' ').filter(t=>t.length>2).sort().join(' '),B=nn(b).split(' ').filter(t=>t.length>2).sort().join(' ');return !!A&&A===B};
 const chunk=(a,n)=>{const o=[];for(let i=0;i<a.length;i+=n)o.push(a.slice(i,i+n));return o};
@@ -167,63 +178,148 @@ const inq=(f,a)=>`${f} in(${a.map(sq).join(',')})`;
 async function pool(tasks,n=4){const out=[];let i=0;await Promise.all(Array.from({length:Math.min(n,tasks.length)},async()=>{while(i<tasks.length){const k=i++;try{out[k]=await tasks[k]()}catch(e){out[k]={error:e.message}}}}));return out}
 const flat=a=>a.reduce((s,x)=>Array.isArray(x)?s.concat(x):s,[]);
 const nerr=a=>a.filter(x=>x&&x.error).length;
+// quita el dígito de verificación cuando viene separado («79563364-7», «79.563.364 - 7»)
+const docOf=s=>{s=String(s??'').trim();const m=/^([\d.,\s]*\d)\s*-\s*\d$/.exec(s)||/^(\d{6,10})\s\d$/.exec(s);return norm(m?m[1]:s)};
 // NIT a 9 dígitos cuando trae el dígito de verificación pegado
-const nit9=s=>{const d=norm(s);return d.length===10&&/^[89]/.test(d)?d.slice(0,9):d};
-const S2SEL='id_contrato,codigo_proveedor,nombre_entidad,nit_entidad,departamento,modalidad_de_contratacion,tipo_de_contrato,fecha_de_firma,proveedor_adjudicado,documento_proveedor,nombre_representante_legal,identificaci_n_representante_legal,valor_del_contrato,nombre_ordenador_del_gasto,objeto_del_contrato,urlproceso';
+const nit9=s=>{const d=docOf(s);return d.length===10&&/^[89]/.test(d)?d.slice(0,9):d};
+const esNit=d=>/^[89]\d{8}$/.test(d);
+const dv=d=>{const w=[3,7,13,17,19,23,29,37,41,43,47,53,59,67,71];const r=[...d].reverse().reduce((s,c,i)=>s+c*w[i],0)%11;return r>1?11-r:r};
+// SECOP II guarda el mismo documento de varias formas: solo dígitos, con puntos, con punto o espacio al final, con cero al inicio, con dígito de verificación
+const vars=d=>{const p=d.replace(/\B(?=(\d{3})+$)/g,'.'),k=dv(d);const b=[d,p];return [...b,...b.map(x=>x+'.'),...b.map(x=>x+' '),...b.map(x=>' '+x),...b.map(x=>x+'-'+k),...b.map(x=>x+' - '+k),'0'+d,'00'+d,p.replace(/\./g,','),p.replace(/\./g,' '),'CC '+d,'C.C. '+d,...(esNit(d)?[d+k,p+k]:[])]};
+// lista corta para consultas de muchos documentos (la dirección tiene un largo máximo)
+const inc=(f,a)=>inq(f,flat(a.map(d=>[d,...(esNit(d)?[d+dv(d)]:[])])));
+const inv=(f,a)=>inq(f,flat([].concat(a).map(vars)));
+const S2SEL='id_contrato,codigo_proveedor,nombre_entidad,nit_entidad,departamento,modalidad_de_contratacion,tipo_de_contrato,estado_contrato,fecha_de_firma,proveedor_adjudicado,documento_proveedor,nombre_representante_legal,identificaci_n_representante_legal,valor_del_contrato,nombre_ordenador_del_gasto,n_mero_de_documento_ordenador_del_gasto,nombre_supervisor,n_mero_de_documento_supervisor,objeto_del_contrato,urlproceso';
 const S1SEL='uid,nombre_entidad,nit_de_la_entidad,modalidad_de_contratacion,fecha_de_firma_del_contrato,nom_razon_social_contratista,identificacion_del_contratista,nombre_del_represen_legal,identific_representante_legal,cuantia_contrato,valor_total_de_adiciones,objeto_del_contrato_a_la,ruta_proceso_en_secop_i';
 const GSEL='codigo_grupo,nombre_grupo,tipo_empresa_grupo,fecha_creaci_n_grupo,nombre_representante_legal_grupo,codigo_participante,nombre_participante,nit_participante,participacion,es_lider_del_grupo';
 delete S.grp;
+const OD='n_mero_de_documento_ordenador_del_gasto',SD='n_mero_de_documento_supervisor';
+// contratos que nunca se firmaron: no cuentan
+const FIRMADO="estado_contrato not in('En aprobación','enviado Proveedor')";
+const firmado=r=>!/^(en aprobaci|enviado proveedor)/i.test(r.estado_contrato||'');
+Object.assign(S,{
+ s2c:{name:'SECOP II: como contratista',id:'jbjy-vk9h',q:d=>({'$select':S2SEL,'$where':inv('documento_proveedor',d)+' and '+FIRMADO,'$order':'fecha_de_firma DESC','$limit':5000})},
+ s2r:{name:'SECOP II: como representante legal',id:'jbjy-vk9h',q:d=>({'$select':S2SEL,'$where':inv('identificaci_n_representante_legal',d)+' and '+FIRMADO,'$order':'fecha_de_firma DESC','$limit':5000})},
+ s2o:{name:'SECOP II: contratos que firmó o supervisó',id:'jbjy-vk9h',q:d=>({'$select':`nit_entidad,nombre_entidad,documento_proveedor,proveedor_adjudicado,count(*) as n,sum(case(${inv(OD,d)},1,true,0)) as no,sum(case(${inv(SD,d)},1,true,0)) as ns,sum(valor_del_contrato) as v,min(fecha_de_firma) as a,max(fecha_de_firma) as b`,'$where':`(${inv(OD,d)} or ${inv(SD,d)}) and ${FIRMADO}`,'$group':'nit_entidad,nombre_entidad,documento_proveedor,proveedor_adjudicado','$order':'n DESC','$limit':20000})},
+ s2t:{name:'SECOP II: con quién ordenó o supervisó',id:'jbjy-vk9h',q:d=>({'$select':`${OD} as od,nombre_ordenador_del_gasto as onm,${SD} as sd,nombre_supervisor as sn,count(*) as n,min(fecha_de_firma) as a,max(fecha_de_firma) as b`,'$where':`(${inv(OD,d)} or ${inv(SD,d)}) and ${FIRMADO}`,'$group':'od,onm,sd,sn','$order':'n DESC','$limit':5000})},
+ dec:{name:'Declaraciones de funcionarios y contratistas (Ley 2013)',id:'83qu-fqy5',q:d=>({'$select':'numero_formulario,fecha_publicac_declarac,tipo_declaracion,nombre_entidad,declarante_es_contratista,cargo_declarante,primer_nombre_declarante,segundo_nombre_declarante,primer_apellido_declarante,segundo_apellido_declarante,conyuge_companero_permanente,parientes_conflictos_interes,intereses_directos_actuaciones,fideicomisos_conflicto_interes,otras_inversiones_conflicto,donaciones_confl_interes,otros_posibles_conflictos','$where':`numero_documento=${sq(d)}`,'$order':'fecha_publicac_declarac DESC','$limit':500})},
+ sen:{name:'Puestos sensibles (Función Pública)',id:'5u9e-g5w9',q:d=>({'$select':'nombre_completo,nombre_institucion,denominacion_empleo_actual,nivel_jerarquico_empleo,tipo_nombramiento,dependencia_empleo_actual,fecha_vinculacion','$where':`identificacion_funcionario=${sq(d)}`,'$limit':50})},
+ apo:{name:'Aportes a campañas 2019: como aportante',id:'jgra-rz2t',q:d=>({'$select':APSEL,'$where':inv('ing_identificacion',d),'$limit':2000})},
+ can:{name:'Aportes a campañas 2019: como candidato',id:'jgra-rz2t',q:d=>({'$select':APSEL,'$where':'can_identificacion='+d,'$limit':5000})},
+ gas:{name:'Gastos de campaña al Congreso 2022: como candidato',id:'983a-bsim',q:d=>({'$select':'can_identificacion,nombre_candidato,cnd_nombre,org_nombre,nombre_persona,tipo_persona,nombre_gasto,gas_valor','$where':`can_identificacion=${sq(d)}`,'$limit':5000})},
+ ent:{name:'Entidades públicas (Función Pública)',id:'h8rs-jxum',nit:1,q:d=>({'$select':'nombre_de_la_entidad,nit,orden,sector,naturaleza_jur_dica','$where':inv('nit',d),'$limit':50})},
+ entc:{name:'SECOP II: como entidad que contrata',id:'jbjy-vk9h',nit:1,q:d=>({'$select':'documento_proveedor,proveedor_adjudicado,count(*) as n,sum(valor_del_contrato) as v,min(fecha_de_firma) as a,max(fecha_de_firma) as b','$where':`nit_entidad in(${d},${d+dv(d)}) and ${FIRMADO}`,'$group':'documento_proveedor,proveedor_adjudicado','$order':'v DESC','$limit':200})},
+ ento:{name:'SECOP II: quién firma por la entidad',id:'jbjy-vk9h',nit:1,q:d=>({'$select':`${OD} as od,nombre_ordenador_del_gasto as onm,count(*) as n,sum(valor_del_contrato) as v,min(fecha_de_firma) as a,max(fecha_de_firma) as b`,'$where':`nit_entidad in(${d},${d+dv(d)}) and ${FIRMADO}`,'$group':'od,onm','$order':'n DESC','$limit':200})}
+});
+// registros que solo aplican a personas naturales
+const SOLOP=new Set(['pep','s2o','s2t','dec','sen','can','gas']);
+const APSEL='can_identificacion,nombre_candidato,cnd_nombre,dep_nombre,mun_nombre,cco_id,tdo_nombre,ing_identificacion,nombre_persona,ing_valor,ing_fecha_comprobante';
+const CCO={101:'Aporte propio o de familiares',102:'Aporte de particulares',103:'Crédito bancario',104:'Actos públicos',105:'Anticipo estatal',106:'Partido',107:'Otros ingresos'};
+// Financiadores que luego contrataron (cruce propio 2019 y 2023, el mismo de la pestaña Financiadores)
+let FINp;const finData=()=>FINp||(FINp=fetch('financiadores.json').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}).catch(e=>{FINp=null;throw e}));
+// cuentas de una misma entidad con varios NIT
+const HER=new Map();'800035482,800099199 800102903,899999173 800104060,890983718 800117525,800117537 800122019,800179135,890706623,900020605 800130829,901540882 800078203,800181694,800190451 800200115,900014445 800209906,814005938 800218091,808001340,811020806 800237453,814005581,900023727 800200331,804003904 805009827,820001967 805021853,805022382 800092116,805023163 802008959,806006269 806013002,811024789,891102505 809009780,810002512 811019616,813003567 800166354,811022437,817001864 804006529,811023253 811025153,814006677 811018144,811037776 800246195,807005239,813002693 814000052,846003293 814002128,817005986,824004255,840001068 814006096,814006422 814001838,814006897 815004332,815004417 820002027,824001771 823001665,834000166 825001850,901817826 834000196,840000935 812000300,846000471 890208119,890982321 805013033,890399011 890700842,890984376 800034532,890705465 800000298,890706260 890981536,890982091 891100708,892115313 844000502,844003623,891190239,891201704 800079926,807000367,891201287 891201709,900370139 805023700,891501781 800252706,892099140 800072977,899999027 800131648,899999053 899999040,899999737 900000238,900031601 800104342,800223122,900051135 800010710,810001886,811031583,844003177,900060416,900274569,900464149 844002440,900063726 811042215,900105947 811018354,891200564,900221671 891180023,900266853 800104062,900395709 830025267,900467239 806011919,900718721 800140602,900801209 900929993,901681303 804001738,805003737,811004962,819000759,830016624,900005502,900382496,901037393 804012688,901361090 900407224,901361398 802016407,901362090 900419719,901362454 800141621,800141624,800141627,800141632,901440176,901542573,901542613,901542623,901542693 811017824,811025741,901486004 844000067,901540945 800130740,901541245 800131039,901541256 800141629,901542588 800141633,901542789'.split(' ').forEach(g=>{const a=g.split(',');a.forEach(n=>HER.set(n,a[0]))});
+const FALSOS=new Set(['12345','123456','1234567','12345678','123456789','1234567890']);
+// una persona natural con contratos de más de mil millones en promedio suele ser un error de digitación
+const raro=(doc,v,k)=>doc&&!esNit(doc)&&doc.length!==9&&k&&v/k>1e9?'<div class="al">Valor atípico: verificar</div>':'';
+const cedula=s=>{const x=docOf(s);return x.length>=5&&x.length<=10&&!esNit(x)&&!FALSOS.has(x)?x:''};
+// mismo criterio de la pestaña Relaciones: 2 palabras y 60% del nombre más corto
+const mismo=(a,b)=>{const A=new Set(nn(a).split(' ').filter(Boolean)),B=new Set(nn(b).split(' ').filter(Boolean));let c=0;A.forEach(t=>B.has(t)&&c++);return c>=2&&c>=0.6*Math.min(A.size,B.size)};
+// «Siguió»: el primer contrato en la entidad nueva es posterior al último en todas las anteriores
+const siguio=ents=>{const L=[...ents.values()].filter(e=>e.a).sort((x,y)=>x.a<y.a?-1:x.a>y.a?1:0);const o=[];let mx='';L.forEach((e,i)=>{if(i&&e.a>mx)o.push({de:L[i-1],a:e});if(e.b>mx)mx=e.b});return o};
 const MAXG=600,MAXC=15;
 
 async function candidatos(txt){
- status('Buscando nombres en PEP, SIRI, SECOP II y grupos de proveedores…');
+ status('Buscando el nombre en contratistas, funcionarios, declaraciones, campañas, PEP y sanciones. Puede tardar 20 segundos…');
  const w=nn(txt).split(' ').filter(t=>t.length>2);if(!w.length){status('Escribe al menos un nombre de 3 letras.');return}
  const like=f=>w.map(t=>`upper(${f}) like ${sq(pat(t))}`).join(' and ');
- const res=await Promise.allSettled([
-  soda('3qxn-uc22',{'$select':'numero_documento as d,nombre_pep as n','$where':like('nombre_pep'),'$group':'numero_documento,nombre_pep','$limit':30}),
-  soda('iaeu-rcn6',{'$select':"trim(numero_identificacion) as d,primer_nombre||' '||segundo_nombre||' '||primer_apellido||' '||segundo_apellido as n",'$where':like("primer_nombre||' '||segundo_nombre||' '||primer_apellido||' '||segundo_apellido"),'$limit':60}),
-  soda('jbjy-vk9h',{'$select':'documento_proveedor as d,proveedor_adjudicado as n','$q':txt,'$group':'documento_proveedor,proveedor_adjudicado','$limit':30}),
-  soda('ceth-n4bn',{'$select':'nit_participante as d,nombre_participante as n','$where':like('nombre_participante'),'$group':'nit_participante,nombre_participante','$limit':30})]);
- const m=new Map();res.forEach((r,i)=>{if(r.status==='fulfilled')r.value.forEach(x=>{const d=norm(x.d);if(i!==2&&!hasAll(x.n,w))return;if(d.length>=5&&!m.has(d))m.set(d,{d,n:x.n,f:['PEP','SIRI','SECOP II','Grupos'][i]})})});
- const L=[...m.values()];
- $('#cands').innerHTML=L.length?'<p class="mut">Elige un documento:</p>'+L.map(c=>`<button class="sec" data-d="${esc(c.d)}">${esc(c.n)} · ${esc(c.d)} <span class="mut">(${esc(c.f)})</span></button>`).join(''):'';
- status(L.length?L.length+' candidatos. Los homónimos son frecuentes: confirma por documento.':'Sin resultados por nombre. Prueba con el documento.');
+ const SN="primer_nombre||' '||segundo_nombre||' '||primer_apellido||' '||segundo_apellido";
+ 
+ // Declaraciones: la búsqueda de texto distingue tildes y Ñ; se prueba como la escribió, sin tildes y con Ñ
+ const DQ=[...new Set([txt.toUpperCase().trim(),w.join(' '),w.map(t=>formas(t).find(x=>/Ñ/.test(x))||t).join(' '),w.map(t=>formas(t).at(-1)).join(' '),w.map(t=>formas(t).find(x=>/[ÁÉÍÓÚ]/.test(x))||t).join(' ')])];
+ const jb=(f,d,n,r)=>DQ.map(q=>[f,'jbjy-vk9h',{'$select':`${d} as d,${n} as n,${r?r+' as r,':''}count(*) as k`,'$q':q,'$where':like(r||n),'$group':r?'d,n,r':'d,n','$order':'k DESC','$limit':60}]);
+ const SII=[...jb('Contratista','documento_proveedor','proveedor_adjudicado'),...jb('Ordenador del gasto',OD,'nombre_ordenador_del_gasto'),...jb('Supervisor',SD,'nombre_supervisor'),...jb('Representa a la empresa','documento_proveedor','proveedor_adjudicado','nombre_representante_legal')];
+ const Q=[
+  ['PEP','3qxn-uc22',{'$select':'numero_documento as d,nombre_pep as n','$where':like('nombre_pep'),'$group':'numero_documento,nombre_pep','$limit':60}],
+  ['SIRI','iaeu-rcn6',{'$select':`trim(numero_identificacion) as d,${SN} as n`,'$where':like(SN),'$limit':60}],
+  ['Consorcios','ceth-n4bn',{'$select':'nit_participante as d,nombre_participante as n','$where':like('nombre_participante'),'$group':'nit_participante,nombre_participante','$limit':60}],
+...DQ.map(q=>['Declaraciones','83qu-fqy5',{'$select':'numero_documento as d,primer_nombre_declarante as a,segundo_nombre_declarante as b,primer_apellido_declarante as c,segundo_apellido_declarante as e','$q':q,'$group':'d,a,b,c,e','$limit':200}]),
+  ['Aportante 2019','jgra-rz2t',{'$select':'ing_identificacion as d,nombre_persona as n','$where':like('nombre_persona'),'$group':'d,n','$limit':60}],
+  ['Candidato 2019','jgra-rz2t',{'$select':'can_identificacion as d,nombre_candidato as n','$where':like('nombre_candidato'),'$group':'d,n','$limit':60}],
+  ['Candidato 2022','983a-bsim',{'$select':'can_identificacion as d,nombre_candidato as n','$where':like('nombre_candidato'),'$group':'d,n','$limit':60}],
+  ...SII];
+ const res=await pool(Q.map(([,id,p])=>()=>soda(id,p,30000)),8);
+ const m=new Map(),mal=[];
+ res.forEach((r,i)=>{if(!Array.isArray(r)){if(!mal.includes(Q[i][0]))mal.push(Q[i][0]);return}
+  r.forEach(x=>{const n=x.n||nomDec([x.a,x.b,x.c,x.e]);if(!hasAll(x.r||n,w))return;const d=nit9(x.d);if(d.length<5||FALSOS.has(d))return;
+   const c=m.get(d)||{d,n,f:new Set()};c.f.add(Q[i][0]);m.set(d,c)})});
+ // si nada apareció en SECOP II, barrido por patrón: más lento, pero encuentra tildes en cualquier parte
+ if(![...m.values()].some(c=>['Contratista','Ordenador del gasto','Supervisor','Representa a la empresa'].some(f=>c.f.has(f)))){status('Ampliando la búsqueda en SECOP II. Puede tardar 30 segundos…');
+  const B=[['Contratista','documento_proveedor','proveedor_adjudicado'],['Ordenador del gasto',OD,'nombre_ordenador_del_gasto'],['Supervisor',SD,'nombre_supervisor']];
+  const rb=await pool(B.map(([,d,n])=>()=>soda('jbjy-vk9h',{'$select':`${d} as d,${n} as n,count(*) as k`,'$where':like(n),'$group':'d,n','$order':'k DESC','$limit':60},30000)));
+  rb.forEach((r,i)=>{if(!Array.isArray(r)){mal.push(B[i][0]);return}r.forEach(x=>{const d=nit9(x.d);if(!hasAll(x.n,w)||d.length<5||FALSOS.has(d))return;const c=m.get(d)||{d,n:x.n,f:new Set()};c.f.add(B[i][0]);m.set(d,c)})})}
+ const L=[...m.values()].sort((a,b)=>b.f.size-a.f.size||a.n.localeCompare(b.n,'es'));
+ $('#cands').innerHTML=L.length?'<p class="mut">Elige un documento:</p>'+L.slice(0,80).map(c=>`<button class="sec" data-d="${esc(c.d)}">${esc(c.n)} · ${esc(c.d)} <span class="mut">(${esc([...c.f].join(', '))})</span></button>`).join(''):'';
+ status((L.length?L.length+(L.length>1?' candidatos':' candidato')+(L.length>80?' (se muestran 80; agrega otro nombre o apellido)':'')+'. Los homónimos son frecuentes: confirma por documento.':'Sin resultados por nombre. Prueba con el documento.')+(mal.length?' No respondieron: '+mal.join(', ')+'.':''));
 }
+const nomDec=p=>p.filter(x=>x&&!/^NO REGISTRA/i.test(x)).join(' ');
 $('#cands').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){$('#q').value=b.dataset.d;consultar(b.dataset.d)}};
 
 let run=0;
 async function consultar(d){
  const my=++run;
- $('#cands').innerHTML='';d=nit9(d);if(d.length<5){status('Documento no válido.');return}
+ cxT='';$('#cands').innerHTML='';d=nit9(d);if(d.length<5){status('Documento no válido.');return}
  try{history.replaceState(null,'','#d='+d)}catch(e){}
  $('#out').hidden=false;$('#ficha').innerHTML='<p class="mut">Cargando…</p>';$('#src').innerHTML='';$('#kp').innerHTML='';
  // Paso 1: fuentes directas del documento
- status('Paso 1 de 5: consultando el documento en 9 fuentes…');
- const keys=Object.keys(S);const R={};let done=0;
- await Promise.all(keys.map(async k=>{try{R[k]=await soda(S[k].id,S[k].q(d))}catch(e){R[k]={error:e.message}}if(my===run)status(`Paso 1 de 5: fuentes directas ${++done}/${keys.length}`)}));
+ const esEmp=esNit(d);const keys=Object.keys(S).filter(k=>esEmp?!SOLOP.has(k):!S[k].nit);
+ status(`Paso 1 de 6: consultando el documento en ${keys.length} registros…`);
+ const R={};let done=0;
+ await pool(keys.map(k=>async()=>{try{R[k]=await soda(S[k].id,S[k].q(d))}catch(e){R[k]={error:e.message}}if(my===run)status(`Paso 1 de 6: fuentes directas ${++done}/${keys.length}`)}),8);
+ let FI=null;try{FI=await finData()}catch(e){}
  if(my!==run)return;
  const ok=k=>Array.isArray(R[k])?R[k]:[];
  const pep=ok('pep').map(r=>({cargo:r.denominacion_cargo,ent:r.nombre_entidad,ini:d10(r.fecha_vinculacion),fin:d10(r.fecha_desvinculacion),n:r.nombre_pep}));
  const siri=ok('siri').map(siriRow);
- const nombre=(pep[0]&&pep[0].n)||(siri[0]&&siri[0].n)||(ok('s2c')[0]&&ok('s2c')[0].proveedor_adjudicado)||(ok('s1c')[0]&&ok('s1c')[0].nom_razon_social_contratista)||(ok('s2r')[0]&&ok('s2r')[0].nombre_representante_legal)||(ok('s1r')[0]&&ok('s1r')[0].nombre_del_represen_legal)||'';
- const esEmp=/^[89]\d{8}$/.test(d);
+ // nombre: el que confirman más fuentes distintas; un solo registro mal digitado no decide
+ const VN0=[];const vn=(src,n)=>{if(nn(n))VN0.push({src,n:String(n).trim()})};
+ pep.forEach(r=>vn('pep',r.n));siri.forEach(r=>vn('siri',r.n));
+ ok('ent').forEach(r=>vn('ent',r.nombre_de_la_entidad));
+ ok('s2c').slice(0,50).forEach(r=>vn('s2c',r.proveedor_adjudicado));
+ ok('dec').slice(0,20).forEach(r=>vn('dec',nomDec(['primer_nombre','segundo_nombre','primer_apellido','segundo_apellido'].map(f=>r[f+'_declarante']))));
+ ok('sen').forEach(r=>vn('sen',r.nombre_completo));
+ ok('s2t').slice(0,50).forEach(r=>{if(docOf(r.od)===d)vn('s2t',r.onm);if(docOf(r.sd)===d)vn('s2t',r.sn)});
+ ok('can').slice(0,1).forEach(r=>vn('can',r.nombre_candidato));ok('gas').slice(0,1).forEach(r=>vn('gas',r.nombre_candidato));ok('apo').slice(0,5).forEach(r=>vn('apo',r.nombre_persona));
+ ok('s1c').slice(0,50).forEach(r=>vn('s1c',r.nom_razon_social_contratista));ok('s2r').slice(0,50).forEach(r=>vn('s2r',r.nombre_representante_legal));ok('s1r').slice(0,50).forEach(r=>vn('s1r',r.nombre_del_represen_legal));
+ const UN=[...new Map(VN0.map(x=>[nn(x.n),x])).values()].map(x=>{const s=VN0.filter(y=>nn(y.n)===nn(x.n)||mismo(x.n,y.n));return {...x,p:new Set(s.map(y=>y.src)).size*1000+s.length}});
+ const nombre=ok('ent').length?ok('ent')[0].nombre_de_la_entidad:UN.length?UN.reduce((m,x)=>x.p>m.p?x:m).n:'';
  // Sociedades vinculadas: empresas donde el documento figura como representante legal
  const comp=new Map();
  const addC=(nit,n,rep,v,src,porNombre)=>{nit=nit9(nit);if(nit.length<5||nit===d)return;const c=comp.get(nit)||{nit,n,rep,v:0,k:0,src:new Set(),ok:false,nom:false};c.v+=+v||0;c.k++;c.src.add(src);if(porNombre)c.nom=true;else if(sim(nombre,rep)>=0.6)c.ok=true;comp.set(nit,c)};
+ R.s2r=Array.isArray(R.s2r)?R.s2r.filter(r=>nit9(r.documento_proveedor)!==d):R.s2r;
  ok('s2r').forEach(r=>addC(r.documento_proveedor,r.proveedor_adjudicado,r.nombre_representante_legal,r.valor_del_contrato,'SECOP II'));
  ok('s1r').forEach(r=>addC(r.identificacion_del_contratista,r.nom_razon_social_contratista,r.nombre_del_represen_legal,r.cuantia_contrato,'SECOP I'));
  const errs=[];
  // Paso 2: contratos donde la persona figura solo por nombre como representante legal (SECOP II casi nunca trae su documento)
  const toks=nn(nombre).split(' ').filter(t=>t.length>2);
- let nameRows=[];
- if(!esEmp&&toks.length>=3){status('Paso 2 de 5: buscando contratos donde figura por nombre como representante legal. Puede tardar hasta un minuto…');
-  try{nameRows=await soda('jbjy-vk9h',{'$select':S2SEL,'$where':toks.map(t=>`upper(nombre_representante_legal) like ${sq(pat(t))}`).join(' and '),'$limit':5000})}catch(e){errs.push('SECOP II por nombre de representante')}
+ let nameRows=[],prov=[],corto=false;
+ if(toks.length>=2)try{prov=(await soda('983a-bsim',{'$select':'can_identificacion,nombre_candidato,cnd_nombre,org_nombre,nombre_persona,nombre_gasto,gas_valor','$where':toks.map(t=>`upper(nombre_persona) like ${sq(pat(t))}`).join(' and '),'$limit':1000})).filter(r=>sameName(nombre,r.nombre_persona))}catch(e){errs.push('Gastos de campaña 2022 por nombre')}
+ if(my!==run)return;
+ if(!esEmp&&toks.length>=3){status('Paso 2 de 6: buscando contratos donde figura por nombre como representante legal. Puede tardar 20 segundos…');
+  // dos caminos: coincidencia exacta con las formas usuales del nombre (rápida) y barrido por patrón, con tope de tiempo
+  const NR='nombre_representante_legal',esc2=[...new Set([...variantes(nombre),...VN0.filter(x=>mismo(x.n,nombre)).map(x=>x.n.toUpperCase())])];
+  const [ex,ba]=await pool([()=>soda('jbjy-vk9h',{'$select':S2SEL,'$where':inq(`upper(${NR})`,esc2),'$limit':5000}),()=>soda('jbjy-vk9h',{'$select':S2SEL,'$where':toks.map(t=>`upper(${NR}) like ${sq(pat(t))}`).join(' and '),'$limit':5000},20000)]);
+  if(!Array.isArray(ex)&&!Array.isArray(ba))errs.push('SECOP II por nombre de representante');else if(!Array.isArray(ba))corto=true;
+  nameRows=[...new Map(flat([ex,ba]).map(r=>[r.id_contrato,r])).values()];
   if(my!==run)return;
-  nameRows=nameRows.filter(r=>sameName(nombre,r.nombre_representante_legal)&&norm(r.identificaci_n_representante_legal)!==d&&nit9(r.documento_proveedor)!==d);
+  nameRows=nameRows.filter(r=>firmado(r)&&sameName(nombre,r.nombre_representante_legal)&&norm(r.identificaci_n_representante_legal)!==d&&nit9(r.documento_proveedor)!==d);
   nameRows.forEach(r=>addC(r.documento_proveedor,r.proveedor_adjudicado,r.nombre_representante_legal,r.valor_del_contrato,'SECOP II',true))}
  const esGrupo=n=>/^\s*(CONSORCIO|UNI[OÓ]N TEMPORAL|U\.? ?T\.? )/i.test(n||'');
+ if(comp.size){const P=flat(await pool(chunk([...comp.keys()].filter(esNit),40).map(c=>()=>soda('h8rs-jxum',{'$select':'nit','$where':inc('nit',c),'$limit':500}))));if(my!==run)return;P.forEach(r=>{const c=comp.get(nit9(r.nit));if(c)c.pub=true})}
+ comp.forEach(c=>{if(/^\s*(MUNICIPIO|ALCALDIA|GOBERNACION|DEPARTAMENTO (DE|DEL|ADMINISTRATIVO)|MINISTERIO|PERSONERIA|CONTRALORIA|CONCEJO MUNICIPAL|DISTRITO (ESPECIAL|TURISTICO|CAPITAL)|INSTITUCION EDUCATIVA|E ?S ?E |EMPRESA SOCIAL DEL ESTADO)/.test(nn(c.n))||/\b(E ?S ?E|EMPRESA SOCIAL DEL ESTADO)$/.test(nn(c.n)))c.pub=true});
+ const esPub=r=>{const c=comp.get(nit9(r.documento_proveedor));return !!(c&&c.pub)};
  const compAll=[...comp.values()].sort((a,b)=>(b.ok-a.ok)||(b.nom-a.nom)||b.v-a.v);
- const compOk=compAll.filter(c=>(c.ok||c.nom)&&!esGrupo(c.n)).sort((a,b)=>b.v-a.v).slice(0,MAXC);
+ const compOk=compAll.filter(c=>(c.ok||c.nom)&&!c.pub&&!esGrupo(c.n)).sort((a,b)=>b.v-a.v).slice(0,MAXC);
  const regIds=new Set([d,...compOk.filter(c=>c.ok).map(c=>c.nit)]);
  const ids=[d,...compOk.map(c=>c.nit)];
  // Representantes legales registrados (cuando se consulta una empresa)
@@ -233,7 +329,7 @@ async function consultar(d){
  ok('s1c').forEach(r=>addR(r.identific_representante_legal,r.nombre_del_represen_legal,'SECOP I'));
 
  // Paso 2: consorcios y uniones temporales
- status('Paso 3 de 5: buscando consorcios y uniones temporales…');
+ status('Paso 3 de 6: buscando consorcios y uniones temporales…');
  // el NIT del integrante a veces trae pegado el dígito de verificación
  const idv=flat(ids.map(n=>/^[89]\d{8}$/.test(n)?[n,...'0123456789'.split('').map(x=>n+x)]:[n]));
  const gq=[()=>soda('ceth-n4bn',{'$select':'codigo_grupo,nit_participante','$where':inq('nit_participante',idv),'$limit':50000})];
@@ -251,36 +347,40 @@ async function consultar(d){
   const nit=nit9(r.nit_participante);if(!g.m.some(x=>x.nit===nit&&x.n===r.nombre_participante))g.m.push({nit,n:r.nombre_participante,p:+r.participacion||0,lid:/verdad|true|si/i.test(r.es_lider_del_grupo||'')});G.set(r.codigo_grupo,g)});
 
  // Paso 3: contratos de los consorcios y de las sociedades vinculadas
- status('Paso 4 de 5: buscando contratos de consorcios y sociedades vinculadas…');
+ status('Paso 4 de 6: buscando contratos de consorcios y sociedades vinculadas…');
  const cq=chunk([...G.keys()],120).map(c=>()=>soda('jbjy-vk9h',{'$select':S2SEL,'$where':inq('codigo_proveedor',c),'$limit':20000}));
  const nG=cq.length;
  if(compOk.length){const nits=compOk.map(c=>c.nit);
-  cq.push(()=>soda('jbjy-vk9h',{'$select':S2SEL,'$where':inq('documento_proveedor',nits),'$limit':10000}));
+  cq.push(()=>soda('jbjy-vk9h',{'$select':S2SEL,'$where':inv('documento_proveedor',nits),'$limit':10000}));
   cq.push(()=>soda('f789-7hwg',{'$select':S1SEL,'$where':inq('identificacion_del_contratista',nits),'$limit':5000}))}
  const cr=await pool(cq);if(my!==run)return;
  if(nerr(cr))errs.push('Contratos de consorcios o sociedades');
- const gCon=flat(cr.slice(0,nG)),soc2=Array.isArray(cr[nG])?cr[nG]:[],soc1=Array.isArray(cr[nG+1])?cr[nG+1]:[];
+ const gCon=flat(cr.slice(0,nG)).filter(firmado),soc2=(Array.isArray(cr[nG])?cr[nG]:[]).filter(firmado),soc1=Array.isArray(cr[nG+1])?cr[nG+1]:[];
 
  // contratos unificados
  const C=[];const seen=new Set();
+ // candidatos de 2019 a los que el consultado hizo aportes de particular
+ const FAV=new Map(ok('apo').filter(r=>r.cco_id==='102'&&docOf(r.can_identificacion)!==d).map(r=>[docOf(r.can_identificacion),r.nombre_candidato]));
  const today=new Date().toLocaleDateString('sv');
  const add=o=>{const k=o.id||[o.src,o.ent,o.f,Math.round(o.v||0),nn(o.firm)].join('|');if(seen.has(k))return;seen.add(k);
   const why=[];
-  if(o.via!=='soc'&&o.via!=='grupo')pep.forEach(p=>{if(o.f&&p.ini&&o.f>=p.ini&&p.fin&&o.f<=p.fin)why.push('Firmado durante cargo PEP: '+p.cargo)});
+  if(o.via!=='soc'&&o.via!=='grupo'&&o.via!=='pub')pep.forEach(p=>{if(o.f&&p.ini&&o.f>=p.ini&&p.fin&&o.f<=p.fin)why.push('Firmado durante cargo PEP: '+p.cargo)});
   siri.forEach(s=>{if(o.f&&s.ini&&s.fin&&o.f>=s.ini&&o.f<=s.fin&&/INHABILIDAD|DESTITU/.test(s.san||''))why.push('Firmado durante sanción SIRI del consultado: '+s.san)});
+  if(o.od&&o.f>'2019-10-27'&&FAV.has(o.od)&&mismo(FAV.get(o.od),o.ord)&&o.via!=='soc'&&o.via!=='grupo')why.push('Lo firma quien recibió su aporte de campaña en 2019: '+FAV.get(o.od));
+  if(o.via==='directo'&&(o.od===d&&mismo(nombre,o.ord)||o.sd===d&&mismo(nombre,o.sup)))why.push('El contratista figura también como '+(o.od===d?'ordenador':'supervisor')+' de su propio contrato: puede ser error de registro');
   if(o.adi&&o.v&&o.adi>o.v*0.5)why.push('Adiciones mayores al 50% del valor inicial');
   o.why=why;C.push(o)};
- const s1=(r,via,inf,vn)=>({id:r.uid?'1|'+r.uid:'',src:'SECOP I',via,inf,vn,ent:r.nombre_entidad,f:d10(r.fecha_de_firma_del_contrato),v:+r.cuantia_contrato||0,adi:+r.valor_total_de_adiciones||0,firm:r.nom_razon_social_contratista,nit:nit9(r.identificacion_del_contratista),mod:r.modalidad_de_contratacion,obj:r.objeto_del_contrato_a_la,url:r.ruta_proceso_en_secop_i&&r.ruta_proceso_en_secop_i.url});
- const s2=(r,via,inf,vn)=>({id:r.id_contrato?'2|'+r.id_contrato:'',src:'SECOP II',via,inf,vn,ent:r.nombre_entidad,dep:r.departamento,f:d10(r.fecha_de_firma),v:+r.valor_del_contrato||0,firm:r.proveedor_adjudicado,nit:nit9(r.documento_proveedor),mod:r.modalidad_de_contratacion,tipo:r.tipo_de_contrato,obj:r.objeto_del_contrato,ord:r.nombre_ordenador_del_gasto,url:r.urlproceso&&r.urlproceso.url});
+ const s1=(r,via,inf,vn)=>({id:r.uid?'1|'+r.uid:'',src:'SECOP I',via,inf,vn,ent:r.nombre_entidad,f:d10(r.fecha_de_firma_del_contrato),v:+r.cuantia_contrato||0,adi:+r.valor_total_de_adiciones||0,firm:r.nom_razon_social_contratista,nit:nit9(r.identificacion_del_contratista),mod:r.modalidad_de_contratacion,obj:r.objeto_del_contrato_a_la,ne:nit9(r.nit_de_la_entidad),url:r.ruta_proceso_en_secop_i&&r.ruta_proceso_en_secop_i.url});
+ const s2=(r,via,inf,vn)=>({id:r.id_contrato?'2|'+r.id_contrato:'',src:'SECOP II',via,inf,vn,ent:r.nombre_entidad,dep:r.departamento,f:d10(r.fecha_de_firma),v:+r.valor_del_contrato||0,firm:r.proveedor_adjudicado,nit:nit9(r.documento_proveedor),mod:r.modalidad_de_contratacion,tipo:r.tipo_de_contrato,obj:r.objeto_del_contrato,ord:r.nombre_ordenador_del_gasto,od:cedula(r.n_mero_de_documento_ordenador_del_gasto),sup:r.nombre_supervisor,sd:cedula(r.n_mero_de_documento_supervisor),ne:nit9(r.nit_entidad),url:r.urlproceso&&r.urlproceso.url});
  ok('s2c').forEach(r=>add(s2(r,'directo',false,'Contratista directo')));
  ok('s1c').forEach(r=>add(s1(r,'directo',false,'Contratista directo')));
  gCon.forEach(r=>{const g=G.get(r.codigo_proveedor);if(!g)return;const o=s2(r,'grupo',g.inf,'Integrante de '+g.n);
   // el código de proveedor no siempre es fiable: exigir que el nombre del adjudicatario se parezca al del grupo
   if(sim(g.n,r.proveedor_adjudicado)<0.6){o.inf=true;o.vn+=' (nombre del adjudicatario distinto: verificar)'}
   const b=seen.size;add(o);if(seen.size>b){g.con++;g.v+=o.v}});
- ok('s2r').forEach(r=>{const c=comp.get(nit9(r.documento_proveedor));add(s2(r,'rep',!(c&&c.ok),'Representante legal de '+r.proveedor_adjudicado))});
- ok('s1r').forEach(r=>{const c=comp.get(nit9(r.identificacion_del_contratista));add(s1(r,'rep',!(c&&c.ok),'Representante legal de '+r.nom_razon_social_contratista))});
- nameRows.forEach(r=>add(s2(r,'rep',true,'Representante legal, por nombre, de '+r.proveedor_adjudicado)));
+ ok('s2r').forEach(r=>{const c=comp.get(nit9(r.documento_proveedor));add(s2(r,esPub(r)?'pub':'rep',!(c&&c.ok),(esPub(r)?'Representó a la entidad pública ':'Representante legal de ')+r.proveedor_adjudicado))});
+ ok('s1r').forEach(r=>{const c=comp.get(nit9(r.identificacion_del_contratista));const pu=!!(c&&c.pub);add(s1(r,pu?'pub':'rep',!(c&&c.ok),(pu?'Representó a la entidad pública ':'Representante legal de ')+r.nom_razon_social_contratista))});
+ nameRows.forEach(r=>add(s2(r,esPub(r)?'pub':'rep',true,(esPub(r)?'Representó, por nombre, a la entidad pública ':'Representante legal, por nombre, de ')+r.proveedor_adjudicado)));
  soc2.forEach(r=>add(s2(r,'soc',false,'Sociedad vinculada '+r.proveedor_adjudicado)));
  soc1.forEach(r=>add(s1(r,'soc',false,'Sociedad vinculada '+r.nom_razon_social_contratista)));
  C.sort((a,b)=>(b.f||'').localeCompare(a.f||''));
@@ -292,16 +392,120 @@ async function consultar(d){
  const rec=PL.filter(p=>p.g>=2);
 
  // Paso 4: antecedentes de los socios recurrentes
- status('Paso 5 de 5: revisando sanciones y multas de los socios recurrentes…');
+ status('Paso 5 de 6: revisando sanciones y multas de los socios recurrentes…');
  const chk=rec.filter(p=>p.nit).slice(0,25).map(p=>p.nit);
  if(chk.length){const dv=flat(chk.map(n=>[n,...'0123456789'.split('').map(x=>n+x)]));
   const a=await pool([()=>soda('iaeu-rcn6',{'$where':inq('trim(numero_identificacion)',chk),'$limit':1000}),()=>soda('4n4q-k399',{'$select':'documento_contratista,count(*) as n,sum(valor_sancion) as v','$where':inq('documento_contratista',dv),'$group':'documento_contratista','$limit':1000})]);
   if(my!==run)return;if(nerr(a))errs.push('Antecedentes de socios');
   (Array.isArray(a[0])?a[0]:[]).forEach(r=>{const p=P.get(norm(r.numero_identificacion));if(p){(p.siri=p.siri||[]).push(siriRow(r))}});
   (Array.isArray(a[1])?a[1]:[]).forEach(r=>{const k=norm(r.documento_contratista);const p=P.get(k)||P.get(k.slice(0,-1));if(p)p.mul=(p.mul||0)+(+r.n||0)})}
+
+ // Relaciones con funcionarios y contratistas, campañas y trayectoria
+ const alias=new Map();
+ const ek=(nit,n)=>{const m=nn(n);let k=nit9(nit);k=esNit(k)&&!/^9{9}$|^899999999$/.test(k)?(HER.get(k)||k):'';if(!k)k=alias.get(m)||'E'+m;if(m&&!alias.has(m))alias.set(m,k);return alias.get(m)||k};
+ const ente=(M,k,n,a,b,c,v)=>{const e=M.get(k)||{k,n,a:'',b:'',c:0,v:0};if(a&&(!e.a||a<e.a))e.a=a;if(b&&b>e.b)e.b=b;e.c+=c;e.v+=v||0;M.set(k,e);return e};
+ const CXM=new Map();
+ const cx=(doc,n)=>{const k=doc||'n:'+nn(n);let c=CXM.get(k);if(!c){c={doc,n,emp:esNit(doc)||!doc&&/\b(S ?A ?S|LTDA|S ?A|E ?S ?P|FUNDACION|CORPORACION|COOPERATIVA|ASOCIACION|CONSORCIO|UNION TEMPORAL)\b/.test(nn(n)),tipos:new Set(),vin:[],k:0,v:0,ent:new Map(),marks:[],pts:0};CXM.set(k,c)}return c};
+ // a) funcionarios que firmaron o supervisaron contratos del consultado, de sus sociedades y de sus consorcios
+ const OF=new Map();
+ C.forEach(c=>{if(c.src!=='SECOP II'||c.via==='pub')return;[[c.od,c.ord,'o'],[c.sd,c.sup,'s']].forEach(([x,n,r],i)=>{if(!x||x===d||x===c.nit||!nn(n))return;
+  if(i&&x===c.od){OF.get(x)&&OF.get(x).s++;return}
+  const o=OF.get(x)||{x,n,o:0,s:0,k:0,v:0,dir:new Map(),all:new Map(),vias:new Set(),inf:true};o[r]++;o.k++;o.v+=c.v;o.vias.add(c.via);if(!c.inf)o.inf=false;
+  const e=ek(c.ne,c.ent);ente(o.all,e,c.ent,c.f,c.f,1,c.v);if(c.via==='directo')ente(o.dir,e,c.ent,c.f,c.f,1,c.v);OF.set(x,o)})});
+ const VIA={directo:o=>o.k>1?'suyos':'suyo',rep:'de empresas que representa',soc:'de sociedades vinculadas',grupo:'de sus consorcios'};
+ OF.forEach(o=>{const c=cx(o.x,o.n);c.tipos.add('fun');c.k+=o.k;c.v+=o.v;o.all.forEach(e=>ente(c.ent,e.k,e.n,e.a,e.b,e.c,e.v));
+  const S1=siguio(o.dir),S=S1.length?S1:siguio(o.all);c.sig=S;
+  c.vin.push({t:`${o.o&&o.s?`Firmó ${o.o} y supervisó ${o.s}`:o.o?`Firmó ${o.o}`:`Supervisó ${o.s}`} contrato${o.k>1?'s':''} ${[...o.vias].map(v=>v==='directo'?VIA.directo(o):VIA[v]).join(', ')}`,inf:o.inf});
+  S.forEach(s=>c.vin.push({t:`${esEmp?'La empresa':'El consultado'}${S1.length?'':' (por sociedad o consorcio)'} siguió a este funcionario: de ${s.de.n} a ${s.a.n} (${s.a.a.slice(0,4)})`,s:1,inf:o.inf}));
+  c.pts+=S.length*60+(o.all.size-1)*15+Math.min(o.k,60)*(o.inf?.5:1)});
+ // b) contratistas cuyos contratos firmó o supervisó el consultado
+ const CO=new Map();
+ ok('s2o').forEach(r=>{const x=nit9(r.documento_proveedor),n=r.proveedor_adjudicado;if(x===d||!nn(n))return;const k=x.length>=5&&!FALSOS.has(x)?x:'n:'+nn(n);
+  const o=CO.get(k)||{x:k===x?x:'',n,o:0,s:0,k:0,v:0,ent:new Map()};o.o+=+r.no||0;o.s+=+r.ns||0;o.k+=+r.n||0;o.v+=+r.v||0;ente(o.ent,ek(r.nit_entidad,r.nombre_entidad),r.nombre_entidad,d10(r.a),d10(r.b),+r.n||0,+r.v||0);CO.set(k,o)});
+ CO.forEach(o=>{const c=cx(o.x,o.n);c.tipos.add('con');c.k+=o.k;c.v+=o.v;o.ent.forEach(e=>ente(c.ent,e.k,e.n,e.a,e.b,e.c,e.v));const S=siguio(o.ent);c.sig=(c.sig||[]).concat(S);
+  c.vin.push({t:`El consultado ${o.o&&o.s?`firmó ${o.o} y supervisó ${o.s}`:o.o?`firmó ${o.o}`:`supervisó ${o.s}`} contrato${o.k>1?'s':''} de este contratista`});
+  S.forEach(s=>c.vin.push({t:`Siguió al consultado: de ${s.de.n} a ${s.a.n} (${s.a.a.slice(0,4)})`,s:1}));
+  c.pts+=S.length*60+(o.ent.size-1)*15+Math.min(o.k,60)});
+ // c) equipo: quién ordena y quién supervisa en los mismos contratos
+ const EQ=new Map();
+ ok('s2t').forEach(r=>{const o=cedula(r.od),s=cedula(r.sd);[[s,r.sn,'bajo',o===d],[o,r.onm,'sobre',s===d]].forEach(([x,n,q,si])=>{if(!si||!x||x===d||!nn(n))return;const e=EQ.get(x)||{n,bajo:null,sobre:null};const z=e[q]||(e[q]={k:0,a:'',b:''});const a=d10(r.a),b=d10(r.b);z.k+=+r.n||0;if(a&&(!z.a||a<z.a))z.a=a;if(b>z.b)z.b=b;EQ.set(x,e)})});
+ EQ.forEach((e,x)=>{const c=cx(x,e.n);c.tipos.add('eq');if(e.bajo)c.vin.push({t:`Supervisó ${e.bajo.k} contrato${e.bajo.k>1?'s':''} que el consultado firmó`});if(e.sobre)c.vin.push({t:`Firmó ${e.sobre.k} contrato${e.sobre.k>1?'s':''} que el consultado supervisó`});c.pts+=Math.min(((e.bajo||{}).k||0)+((e.sobre||{}).k||0),40)*.3;if(!c.k){c.kq=((e.bajo||{}).k||0)+((e.sobre||{}).k||0)}});
+ // d) cambios de rol
+ const ROL=[];const nom=nombre||'El consultado';
+ const miN=ok('s2t').flatMap(r=>[docOf(r.od)===d?r.onm:'',docOf(r.sd)===d?r.sn:'']).filter(Boolean);
+ const otroN=miN.length&&nombre&&!miN.some(n=>mismo(n,nombre))?miN[0]:'';
+ const dirE=new Map(),fir=new Map();
+ C.forEach(c=>{if(c.via==='directo'&&!c.inf)ente(dirE,ek(c.ne,c.ent),c.ent,c.f,c.f,1,c.v)});
+ ok('s2o').forEach(r=>{if(nit9(r.documento_proveedor)===d)return;const e=ente(fir,ek(r.nit_entidad,r.nombre_entidad),r.nombre_entidad,d10(r.a),d10(r.b),+r.n||0,+r.v||0);e.o=(e.o||0)+(+r.no||0);e.s=(e.s||0)+(+r.ns||0)});
+ if(!otroN)fir.forEach((e,k)=>{const x=dirE.get(k);if(!x||!x.a||!e.a)return;const que=e.o?'firma o supervisa':'supervisa';
+  if(x.a<e.a)ROL.push({f:e.a,txt:`Fue contratista de ${e.n} desde ${x.a} y desde ${e.a} ${que} contratos allí`});
+  if(x.b>e.b)ROL.push({f:x.b,txt:`Dejó de firmar o supervisar en ${e.n} (último contrato ${e.b}) y contrató con la misma entidad el ${x.b}`})});
+ OF.forEach((o,x)=>{const a=[...o.dir.values()].map(e=>e.a).filter(Boolean).sort()[0];if(!a||otroN)return;const c=CXM.get(x);if(c.inv)return;let q;const k=CO.get(x),e=EQ.get(x);
+  const b=k&&[...k.ent.values()].map(z=>z.a).filter(Boolean).sort()[0];
+  if(b&&a<b)q=`${o.n} firmó o supervisó contratos del consultado desde ${a}; desde ${b} es el consultado quien firma o supervisa los de esa persona`;
+  else if(b&&b<a)q=`El consultado firmó o supervisó contratos de ${o.n} desde ${b}; desde ${a} es esa persona quien firma o supervisa los suyos`;
+  else if(e&&e.bajo&&e.bajo.b>a)q=`${o.n} firmó o supervisó contratos del consultado desde ${a}; después supervisó contratos que el consultado firma como ordenador del gasto`;
+  if(q){c.inv=true;c.pts+=120;c.vin.push({t:'Cambio de rol: '+q,s:1});ROL.push({f:b||a,txt:q})}});
+ if(!otroN)CO.forEach((o,x)=>{const e=EQ.get(x);if(!e||!e.sobre||(CXM.get(o.x||'n:'+nn(o.n))||{}).inv)return;const a=[...o.ent.values()].map(z=>z.a).filter(Boolean).sort()[0];if(a&&e.sobre.b>a){const c=CXM.get(x);c.inv=true;c.pts+=120;const q=`El consultado firmó o supervisó contratos de ${o.n} desde ${a}; después esa persona firmó, como ordenador del gasto, contratos que el consultado supervisa`;c.vin.push({t:'Cambio de rol: '+q,s:1});ROL.push({f:e.sobre.b,txt:q})}});
+ // e) campañas
+ const cop=v=>(+v||0)/100;// la base de 2019 trae los centavos pegados
+ const junta=(L,key,mk)=>{const m=new Map(),du=new Set();L.forEach(r=>{const q=JSON.stringify(r);if(du.has(q))return;du.add(q);const k=key(r);const o=m.get(k)||mk(r);o.v+=cop(r.ing_valor);o.k++;m.set(k,o)});return [...m.values()].sort((a,b)=>b.v-a.v)};
+ const lug=r=>[r.cnd_nombre,/GOBERN/i.test(r.cnd_nombre||'')?'':r.mun_nombre,r.dep_nombre].filter(x=>x&&!/^NO APLICA/i.test(x)).join(', ');
+ const APO=junta(ok('apo'),r=>r.can_identificacion+r.cco_id,r=>({doc:docOf(r.can_identificacion),n:r.nombre_candidato,lug:lug(r),cco:r.cco_id,tdo:r.tdo_nombre,v:0,k:0,firmo:0}));
+ const CAN=junta(ok('can'),r=>r.ing_identificacion+r.cco_id+r.nombre_persona,r=>({doc:nit9(r.ing_identificacion),n:r.nombre_persona,lug:lug(r),cco:r.cco_id,tdo:r.tdo_nombre,v:0,k:0}));
+ APO.forEach(p=>{if(p.doc===d)return;const c=cx(p.doc,p.n);c.tipos.add('cam');c.vin.push({t:`Recibió del consultado ${money(p.v)} para su campaña de 2019 (${p.lug})`});const o=OF.get(p.doc);if(o&&p.cco==='102'&&mismo(o.n,p.n)){p.firmo=C.filter(z=>z.od===p.doc&&z.f>'2019-10-27').length;if(p.firmo){c.camp=true;c.pts+=100}}c.pts+=25});
+ CAN.forEach(p=>{p.con=0;if(p.doc===d||p.doc.length<5||!['101','102'].includes(p.cco))return;const c=cx(p.doc,p.n);c.tipos.add('cam');c.vin.push({t:`Aportó ${money(p.v)} a la campaña del consultado en 2019 (${CCO[p.cco].toLowerCase()})`});const o=CO.get(p.doc);if(o&&mismo(o.n,p.n)||o&&esNit(p.doc)){const post=[...o.ent.values()].some(e=>e.b>'2019-10-27');if(post){p.con=o.k;c.camp=true;c.pts+=100}}c.pts+=20});
+ const pesos=s=>+String(s||'').replace(/[^\d,]/g,'').replace(',','.')||0;
+ const gsum=(L,key,mk)=>{const m=new Map();L.forEach(r=>{const o=m.get(key(r))||mk(r);o.v+=pesos(r.gas_valor);o.k++;m.set(key(r),o)});return [...m.values()].sort((a,b)=>b.v-a.v)};
+ const GAS=gsum(ok('gas'),r=>nn(r.nombre_persona),r=>({n:r.nombre_persona,tipo:r.tipo_persona,g:r.nombre_gasto,v:0,k:0}));
+ const PROV=gsum(prov,r=>r.can_identificacion,r=>({doc:docOf(r.can_identificacion),n:r.nombre_candidato,lug:[r.cnd_nombre,r.org_nombre].join(', '),g:r.nombre_gasto,v:0,k:0}));
+ PROV.forEach(p=>{if(p.doc===d)return;const c=cx(p.doc,p.n);c.tipos.add('cam');c.vin.push({t:`Su campaña de 2022 pagó ${money(p.v)} a alguien con el mismo nombre del consultado`,inf:true});c.pts+=15});
+ const FF=[],FE=[];
+ if(FI)Object.values(FI).forEach(F=>{F.R.forEach(r=>{const el=F.C[r[2]];if(nit9(r[1])===d)FF.push({t:F.t,per:F.p,n:el[0],lug:(el[1]?'Gobernación de '+el[3]:'Alcaldía de '+el[2]+', '+el[3]),ap:r[3]*1e6,k:r[5],v:r[6]*1e6,x:r[8]});
+   if(nombre&&!esEmp&&sameName(nombre,el[0]))FE.push({t:F.t,per:F.p,doc:nit9(r[1]),n:r[0],lug:(el[1]?'Gobernación de '+el[3]:'Alcaldía de '+el[2]+', '+el[3]),ap:r[3]*1e6,k:r[5],v:r[6]*1e6,x:r[8]})})});
+ FF.forEach(p=>{const c=cx('',p.n);const y=[...CXM.values()].find(z=>z.doc&&sameName(z.n,p.n));const t=y||c;if(y&&c!==y&&!c.vin.length)CXM.delete('n:'+nn(p.n));t.tipos.add('cam');t.camp=true;t.pts+=80;t.vin.push({t:`Elegido en ${p.lug} con aporte del consultado (${p.t}); después el consultado firmó ${p.k} contrato${p.k>1?'s':''} en ese territorio`,s:1})});
+ FE.forEach(p=>{const c=cx(p.doc,p.n);c.tipos.add('cam');c.camp=true;c.pts+=80;p.conf=/2019/.test(p.t)&&CAN.length>0;c.vin.push({t:`Aportó a la campaña ${p.conf?'del consultado':'de un elegido con el mismo nombre del consultado'} (${p.t}) y luego firmó ${p.k} contrato${p.k>1?'s':''} en ese territorio`,s:1,inf:!p.conf})});
+ // f) sociedades, representantes y socios de consorcio
+ compOk.forEach(c=>{const x=cx(c.nit,c.n);x.tipos.add('emp');x.emp=true;x.vin.push({t:'El consultado figura como su representante legal',inf:!c.ok});x.pts+=30});
+ reps.forEach(r=>{const x=cx(r.doc,r.n);x.tipos.add('emp');x.vin.push({t:`Figura como representante legal del consultado en ${r.k} contrato${r.k>1?'s':''}`});x.pts+=30});
+ PL.forEach(p=>{const x=cx(p.nit,p.n);x.tipos.add('soc');x.vin.push({t:`Comparte ${p.g} consorcio${p.g>1?'s o uniones temporales':' o unión temporal'}${p.gc?`, ${p.gc} con contrato`:''}`});x.pts+=Math.min(p.g,40)*1.5});
+ let CX=[...CXM.values()].filter(c=>c.vin.length).sort((a,b)=>b.pts-a.pts);
+
+ // Paso 6: qué más se sabe de las personas y empresas más conectadas
+ status('Paso 6 de 6: buscando a las personas conectadas en sanciones, PEP, declaraciones y campañas…');
+ const top=CX.filter(c=>c.doc).slice(0,150),by=new Map(top.map(c=>[c.doc,c]));
+ const mk=(doc,n,t,al,p)=>{const c=by.get(doc);if(!c||n!=null&&!mismo(n,c.n)&&!esNit(doc))return;if(!c.marks.some(m=>m.t===t)){c.marks.push({t,al});c.pts+=p}};
+ if(top.length){const L=top.map(c=>c.doc),P=L.filter(x=>!esNit(x)),ch=(a,f)=>chunk(a,75).map(x=>()=>soda(...f(x)));
+  const J=[['PEP de conexiones',ch(P,x=>['3qxn-uc22',{'$select':'numero_documento as d,nombre_pep as n,denominacion_cargo as c','$where':`numero_documento in(${x.join(',')})`,'$limit':3000}]),r=>mk(docOf(r.d),r.n,'PEP: '+r.c,0,10)],
+   ['SIRI de conexiones',ch(L,x=>['iaeu-rcn6',{'$where':inq('trim(numero_identificacion)',x),'$limit':3000}]),r=>{const s=siriRow(r);mk(docOf(r.numero_identificacion),esNit(docOf(r.numero_identificacion))?null:s.n,'SIRI: '+(s.san||'sanción')+(s.ini?' desde '+s.ini:'')+(s.fin?' hasta '+s.fin:''),1,40)}],
+   ['Multas de conexiones',ch(L,x=>['4n4q-k399',{'$select':'documento_contratista as d,nombre_contratista as n,count(*) as k','$where':inc('documento_contratista',x),'$group':'d,n','$limit':3000}]),r=>mk(nit9(r.d),r.n,'Multa o sanción en SECOP I',1,30)],
+   ['Declaraciones de conexiones',ch(P,x=>['83qu-fqy5',{'$select':'numero_documento as d,declarante_es_contratista as c,primer_nombre_declarante as a,primer_apellido_declarante as e,segundo_apellido_declarante as g,max(fecha_publicac_declarac) as f','$where':inq('numero_documento',x),'$group':'d,c,a,e,g','$limit':5000}]),r=>mk(docOf(r.d),nomDec([r.a,r.e,r.g]),r.c==='SI'?'Declara como contratista':'Declara como servidor público',0,r.c==='SI'?0:3)],
+   ['Aportes de conexiones',ch(L,x=>['jgra-rz2t',{'$select':'ing_identificacion as d,nombre_persona as n,nombre_candidato as c,can_identificacion as z,mun_nombre as m','$where':inq('ing_identificacion',x)+" and cco_id='102'",'$group':'d,n,c,z,m','$limit':3000}]),r=>{if(docOf(r.z)!==d)mk(nit9(r.d),r.n,`Aportó en 2019 a la campaña de ${r.c}`+(/NO APLICA/.test(r.m||'')?'':` (${r.m})`),0,12)}],
+   ['Candidaturas de conexiones',ch(P,x=>['jgra-rz2t',{'$select':'can_identificacion as d,nombre_candidato as n,cnd_nombre as c,mun_nombre as m','$where':inq('can_identificacion',x),'$group':'d,n,c,m','$limit':3000}]),r=>mk(docOf(r.d),r.n,`Candidato en 2019: ${r.c}`+(/NO APLICA/.test(r.m||'')?'':`, ${r.m}`),0,12)]];
+  const T=J.flatMap(j=>j[1].map(f=>async()=>{try{(await f()).forEach(j[2])}catch(e){errs.push(j[0])}}));
+  await pool(T,6);if(my!==run)return;
+  if(FI)Object.values(FI).forEach(F=>F.R.forEach(r=>sameName(nombre,F.C[r[2]][0])||mk(nit9(r[1]),r[0],`Financió a ${F.C[r[2]][0]} (${F.t}) y luego contrató`,1,30)));
+  CX.sort((a,b)=>b.pts-a.pts)}
+
+ // Trayectoria: todos los roles en orden de tiempo
+ const DEC=ok('dec').map(r=>({f:String(r.fecha_publicac_declarac||'').slice(0,10),tipo:r.tipo_declaracion,ent:r.nombre_entidad,con:r.declarante_es_contratista==='SI',cargo:/SIN CARGO/i.test(r.cargo_declarante||'')?'':r.cargo_declarante,form:r.numero_formulario,
+  cf:[['parientes_conflictos_interes','Parientes'],['conyuge_companero_permanente','Cónyuge o compañero'],['intereses_directos_actuaciones','Interés directo'],['fideicomisos_conflicto_interes','Fideicomisos'],['otras_inversiones_conflicto','Inversiones'],['donaciones_confl_interes','Donaciones'],['otros_posibles_conflictos','Otros']].filter(([k])=>r[k]==='SI').map(x=>x[1])}));
+ const TR=[];
+ dirE.forEach(e=>TR.push({a:e.a,b:e.b,r:'Contratista',e:e.n,x:`${e.c} contrato${e.c>1?'s':''} por ${money(e.v)}`,s:'SECOP'}));
+ fir.forEach(e=>TR.push({a:e.a,b:e.b,r:e.o&&e.s?'Ordenador y supervisor':e.o?'Ordenador del gasto':'Supervisor',e:e.n,x:`${e.c.toLocaleString('es-CO')} contrato${e.c>1?'s':''}`,s:'SECOP II'}));
+ {const m=new Map();C.filter(c=>c.via==='pub').forEach(c=>ente(m,nn(c.firm),c.firm,c.f,c.f,1,c.v));m.forEach(e=>TR.push({a:e.a,b:e.b,r:'Representante de entidad pública',e:e.n,x:`${e.c} convenio${e.c>1?'s o contratos':' o contrato'} con otras entidades`,s:'SECOP'}))}
+ pep.forEach(p=>TR.push({a:p.ini,b:p.fin,r:'Cargo PEP',e:p.ent,x:p.cargo,s:'PEP'}));
+ ok('sen').forEach(r=>TR.push({a:d10(r.fecha_vinculacion),b:'',r:'Puesto sensible',e:r.nombre_institucion,x:r.denominacion_empleo_actual,s:'Función Pública'}));
+ {const m=new Map();DEC.forEach(r=>{const k=nn(r.ent)+r.con+r.cargo;const o=m.get(k)||{a:r.f,b:r.f,r:r.con?'Declara como contratista':'Declara como servidor público',e:r.ent,c:0,x:r.cargo,s:'Ley 2013'};if(r.f<o.a)o.a=r.f;if(r.f>o.b)o.b=r.f;o.c++;m.set(k,o)});m.forEach(o=>{o.x=[o.x,o.c+(o.c>1?' declaraciones':' declaración')].filter(Boolean).join(' · ');TR.push(o)})}
+ siri.forEach(s=>TR.push({a:s.ini,b:s.fin,r:'Sanción SIRI',e:s.ent,x:s.san,s:'Procuraduría',al:1}));
+ if(CAN.length)TR.push({a:'2019-10-27',b:'2019-10-27',r:'Candidato',e:CAN[0].lug,x:'Elecciones territoriales de 2019',s:'Cuentas Claras'});
+ if(ok('gas').length)TR.push({a:'2022-03-13',b:'2022-03-13',r:'Candidato',e:ok('gas')[0].cnd_nombre,x:ok('gas')[0].org_nombre||'',s:'Cuentas Claras'});
+ TR.sort((a,b)=>(a.a||'9').localeCompare(b.a||'9'));ROL.sort((a,b)=>b.f.localeCompare(a.f));
+ ['s2c','s2r','s2o','s2t'].forEach(k=>{const m={s2c:5000,s2r:5000,s2o:20000,s2t:5000}[k];if(ok(k).length>=m)errs.push(S[k].name+' (hay más filas de las que se pueden traer)')});
+ if(!FI)errs.push('Financiadores que luego contrataron');
  Object.entries(R).forEach(([k,v])=>{if(v&&v.error)errs.push(S[k].name)});
  status('Consulta hecha a las '+new Date().toLocaleTimeString('es-CO')+' contra datos.gov.co.'+(errs.length?' Algunas fuentes no respondieron.':''));
- render({d,nombre:nombre||'Sin nombre en las fuentes',esEmp,R,ok,pep,siri,compAll,compOk,reps:[...reps.values()].sort((a,b)=>b.k-a.k),G:[...G.values()],totalG,C,PL,rec,errs,today});
+ render({d,nombre:nombre||'Sin nombre en las fuentes',esEmp,R,ok,pep,siri,compAll,compOk,reps:[...reps.values()].sort((a,b)=>b.k-a.k),G:[...G.values()],totalG,C,PL,rec,errs,today,corto,CX,TR,ROL,DEC,APO,CAN,GAS,PROV,FF,FE,otroN,keys,FI,sigs:CX.filter(c=>c.sig&&c.sig.length).length});
 }
 function siriRow(r){const ini=d10(r.fecha_efectos_juridicos);let fin='';const y=+r.duracion_anos||0,mo=+r.duracion_mes||0,da=+r.duracion_dias||0;if(ini&&(y||mo||da)){const t=new Date(ini+'T12:00:00');t.setFullYear(t.getFullYear()+y);t.setMonth(t.getMonth()+mo);t.setDate(t.getDate()+da);fin=t.toISOString().slice(0,10)}return{san:r.sanciones,ini,fin,ent:r.entidad_sancionado,cargo:r.cargo,n:[r.primer_nombre,r.segundo_nombre,r.primer_apellido,r.segundo_apellido].filter(Boolean).join(' ')}}
 
@@ -310,7 +514,7 @@ const esGrupoN=n=>/^\s*(CONSORCIO|UNI[OÓ]N TEMPORAL|U\.? ?T\.? )/i.test(n||'');
 const tagR='<span class="tag r">Registro</span>',tagI='<span class="tag i">Inferencia: verificar</span>';
 const lk=(doc,txt)=>doc&&doc.length>=5?`<a href="#d=${esc(doc)}" data-d="${esc(doc)}">${esc(txt||doc)}</a>`:esc(txt||'');
 let lastX=null;
-function render(X){lastX=X;const{d,nombre,R,ok,pep,siri,compAll,compOk,reps,G,totalG,C,PL,rec,errs,today}=X;
+function render(X){lastX=X;const nPub=X.C.filter(c=>c.via==='pub').length;const{d,nombre,R,ok,pep,siri,compAll,compOk,reps,G,totalG,C,PL,rec,errs,today,CX,TR,ROL,DEC,APO,CAN,GAS,PROV,FF,FE,sigs}=X;
  const seenM=new Set();const mult=ok('multas').filter(m=>{const k=[nn(m.numero_de_resolucion),nn(m.numero_de_contrato),m.valor_sancion].join('|');if(seenM.has(k)||norm(m.nit_entidad)===norm(m.documento_contratista))return false;seenM.add(k);return true});
  const flagged=C.filter(c=>c.why.length);const tot=C.reduce((s,c)=>s+(c.v||0),0);
  const vig=siri.filter(s=>s.fin&&s.fin>=today);
@@ -321,51 +525,99 @@ function render(X){lastX=X;const{d,nombre,R,ok,pep,siri,compAll,compOk,reps,G,to
  if(mult.length)badges.push(`<span class="badge al">${mult.length} multa(s) SECOP I</span>`);
  if(flagged.length)badges.push(`<span class="badge al">${flagged.length} contrato(s) con alerta</span>`);
  if(recAl.length)badges.push(`<span class="badge al">${recAl.length} socio(s) recurrente(s) con antecedentes</span>`);
+ if(DEC.some(r=>!r.con))badges.push('<span class="badge">Declara como servidor público</span>');
+ if(ok('s2o').length)badges.push('<span class="badge">Firma o supervisa contratos</span>');
+ if(ok('entc').length)badges.push('<span class="badge">Entidad que contrata</span>');
+ if(CAN.length||GAS.length)badges.push('<span class="badge">Fue candidato</span>');
+ if(APO.some(x=>x.cco==='102'))badges.push('<span class="badge">Aportó a campañas en 2019</span>');
+ if(FF.length)badges.push('<span class="badge al">Financió a un elegido y luego contrató</span>');
  if(!badges.length)badges.push('<span class="badge" style="color:var(--ok)">Sin alertas en estas fuentes</span>');
  $('#ficha').innerHTML=`<h2>${esc(nombre)}</h2><p class="mut">Documento ${esc(d)}</p><p>${badges.join('')}</p>
- <p><b>${C.length.toLocaleString('es-CO')}</b> contratos encontrados por <b>${mm(tot)}</b> con ${new Set(C.map(c=>nn(c.ent))).size} entidades, sumando contratos propios, de sociedades vinculadas y de consorcios.</p>
+ <p><b>${C.length.toLocaleString('es-CO')}</b> contratos encontrados por <b>${mm(tot)}</b> con ${new Set(C.map(c=>nn(c.ent))).size} entidades, sumando contratos propios, de sociedades vinculadas y de consorcios.${nPub?` De ellos, ${nPub.toLocaleString('es-CO')} los firmó representando a una entidad pública.`:''}</p>
  ${pep.length?'<p><b>Cargos PEP:</b><br>'+pep.slice(0,6).map(p=>esc(p.cargo)+', '+esc(p.ent)+' ('+esc(p.ini)+' a '+esc(p.fin||'sin fecha')+')').join('<br>')+'</p>':''}
  ${siri.length?'<p class="al">SIRI: '+siri.slice(0,4).map(s=>esc(s.san)+' desde '+esc(s.ini)+(s.fin?' hasta '+esc(s.fin):'')+' ('+esc(s.ent)+')').join('<br>')+'</p>':''}
+ ${ok('s2o').length?`<p>Además, firmó como ordenador del gasto o supervisó <b>${ok('s2o').reduce((s,r)=>s+(+r.n||0),0).toLocaleString('es-CO')}</b> contratos de otros por <b>${mm(ok('s2o').reduce((s,r)=>s+(+r.v||0),0))}</b>.</p>`:''}
+ ${ROL.length?'<p><b>Cambios de rol:</b><br>'+ROL.slice(0,4).map(r=>esc(r.txt)).join('<br>')+(ROL.length>4?'<br>y '+(ROL.length-4)+' más, abajo.':'')+'</p>':''}
  ${errs.length?'<p class="al">No respondieron: '+esc([...new Set(errs)].join(', '))+'. El resultado puede estar incompleto: vuelve a consultar.</p>':''}
+ ${X.corto?'<p class="mut">datos.gov.co respondió lento: las empresas que representa se buscaron solo por las formas usuales de escribir su nombre. Consulta de nuevo para la búsqueda amplia.</p>':''}
  ${totalG>MAXG?`<p class="mut">Tiene ${totalG} grupos; se analizaron los primeros ${MAXG}.</p>`:''}
  <p class="mut">Coincidencia por documento. Antes de afirmar algo, verifica en el expediente, RUES y SIGEP.</p>
- <p><button type="button" class="sec" id="csv">Descargar contratos (CSV)</button></p>`;
- const kp=(v,l,al)=>`<div class="kpi${al?' al':''}"><b>${v}</b><span>${l}</span></div>`;
- $('#kp').innerHTML=kp(compOk.length,'Sociedades vinculadas')+kp(G.length,'Consorcios y uniones temporales')+kp(gCon.length,'Grupos con contrato en SECOP II')+kp(mm(gCon.reduce((s,g)=>s+g.v,0)),'Valor contratado por esos grupos')+kp(rec.length,'Socios en 2 o más grupos')+kp(flagged.length,'Contratos con alerta',flagged.length>0);
+ <p><button type="button" class="sec" id="csv">Descargar contratos (CSV)</button> <button type="button" class="sec" id="csvx">Descargar conexiones (CSV)</button></p>`;
+ const kp=(v,l,al)=>/^(0|\$0 millones)$/.test(String(v))?'':`<div class="kpi${al?' al':''}"><b>${v}</b><span>${l}</span></div>`;
+ $('#kp').innerHTML=kp(CX.length.toLocaleString('es-CO'),'Personas y empresas conectadas')+kp(sigs,'Conexiones que siguieron de una entidad a otra')+kp(ROL.length,'Cambios de rol')+kp(compOk.length,'Sociedades vinculadas')+kp(G.length,'Consorcios y uniones temporales')+kp(gCon.length,'Grupos con contrato en SECOP II')+kp(mm(gCon.reduce((s,g)=>s+g.v,0)),'Valor contratado por esos grupos')+kp(rec.length,'Socios en 2 o más grupos')+kp(flagged.length,'Contratos con alerta',flagged.length>0);
  drawNet(X);
  const t=(title,head,rows,note,open)=>`<details ${rows.length&&open!==false?'open':''}><summary>${esc(title)} (${rows.length.toLocaleString('es-CO')})</summary>${note?'<p class="mut">'+note+'</p>':''}${rows.length?`<div class="scroll"><table><thead><tr>${head.map(h=>'<th>'+esc(h)+'</th>').join('')}</tr></thead><tbody>${rows.slice(0,500).join('')}</tbody></table></div>${rows.length>500?'<p class="mut">Se muestran 500 filas. El CSV trae todas.</p>':''}`:'<p class="mut">Sin registros.</p>'}</details>`;
  // entidades
  const E=new Map();C.forEach(c=>{const k=nn(c.ent);const e=E.get(k)||{n:c.ent,k:0,v:0,dir:0,al:0,vias:new Set()};e.k++;e.v+=c.v||0;if(/directa/i.test(c.mod||''))e.dir++;if(c.why.length)e.al++;e.vias.add(c.via);E.set(k,e)});
- const VN={directo:'directo',rep:'como representante',soc:'sociedad vinculada',grupo:'consorcio o UT'};
+ const VN={directo:'directo',rep:'como representante',pub:'representando a una entidad pública',soc:'sociedad vinculada',grupo:'consorcio o UT'};
  const GL=G.slice().sort((a,b)=>b.v-a.v||(b.f||'').localeCompare(a.f||''));
- $('#src').innerHTML=
- t('Sociedades vinculadas',['Sociedad','NIT','Vínculo','Contratos','Valor','Fuente'],compAll.map(c=>`<tr><td>${esc(c.n)}</td><td>${lk(c.nit)}</td><td>${c.ok?tagR+' figura como representante legal con su documento':c.nom?tagI+' el representante legal tiene el mismo nombre; la fuente no trae su documento':tagI+' el documento coincide, pero el representante registrado es «'+esc(c.rep)+'»'}${esGrupoN(c.n)?' <span class="tag">consorcio o UT</span>':''}</td><td class="n">${c.k}</td><td class="n">${money(c.v)}</td><td>${esc([...c.src].join(', '))}</td></tr>`),'Empresas en cuyos contratos el consultado aparece como representante legal, por documento o por nombre. Para buscar consorcios se usan las sociedades con documento o nombre coincidente. Un homónimo puede colarse: confirma en RUES.'+(compAll.filter(c=>(c.ok||c.nom)&&!esGrupoN(c.n)).length>MAXC?' Se usaron las '+MAXC+' de mayor valor.':''))+
+ const quien=(doc,n)=>`${esc(n)}${doc&&doc.length>=5?`<div class="mut">${esNit(doc)?'NIT ':'Doc. '}${esc(doc)} · <a href="#d=${esc(doc)}" data-d="${esc(doc)}">Ver red</a></div>`:''}`;
+ const per=(a,b)=>a&&b&&a!==b?esc(a)+' a '+esc(b):esc(a||b||'');
+ const N=v=>(+v||0).toLocaleString('es-CO');
+ const h=s=>`<h2 class="blo">${s}</h2>`;
+ const firman=[...ok('ento').reduce((m,r)=>{const x=cedula(r.od);if(!x)return m;const o=m.get(x)||{x,n:r.onm,c:0,v:0,a:'9',b:''};const p=d10(r.a),q=d10(r.b);o.c+=+r.n;o.v+=+r.v||0;if(p&&p<o.a)o.a=p;if(q>o.b)o.b=q;return m.set(x,o)},new Map()).values()].sort((p,q)=>q.c-p.c);
+ const tail=h('Fuentes consultadas')+t('Registros revisados en esta consulta',['Fuente','Resultado','Datos oficiales'],X.keys.map(k=>`<tr><td>${esc(S[k].name)}</td><td>${R[k]&&R[k].error?'<span class="al">No respondió</span>':ok(k).length?N(ok(k).length)+' filas':'Sin registros'}</td><td><a href="https://www.datos.gov.co/d/${S[k].id}" target="_blank" rel="noopener">${S[k].id}</a></td></tr>`).concat(`<tr><td>Financiadores que luego contrataron (cruce LabCCP 2019 y 2023)</td><td>${X.FI?(FF.length+FE.length?N(FF.length+FE.length)+' filas':'Sin registros'):'<span class="al">No respondió</span>'}</td><td><a href="financiadores.html">Ver pestaña</a></td></tr>`),'Las declaraciones de la Ley 2013 publicadas en bloque llegan hasta el 22 de septiembre de 2026. Los aportes en vivo son de las elecciones territoriales de 2019 y los gastos, del Congreso 2022.',false);
+ $('#src').innerHTML=(X.otroN?`<p class="al">En SECOP II esta cédula también aparece como ordenador o supervisor con otro nombre: «${esc(X.otroN)}». Puede ser un error de digitación; verifica antes de atribuirle esos contratos.</p>`:'')+
+ h('Con quién se conecta')+'<div id="cxb"></div>'+
+ (ROL.length?t('Cambios de rol',['Fecha','Qué cambió'],ROL.map(r=>`<tr><td class="n">${esc(r.f)}</td><td>${esc(r.txt)}</td></tr>`),'Pasar de contratista a funcionario, o al revés, suele ser legal. Sirve para entender la relación y revisar inhabilidades caso por caso.'):'')+
+ h('Trayectoria')+
+ t('Roles en orden de tiempo',['Periodo','Rol','Entidad','Detalle','Fuente'],TR.map(r=>`<tr class="${r.al?'flag':''}"><td class="n">${per(r.a,r.b)}</td><td>${esc(r.r)}</td><td>${esc(r.e)}</td><td>${esc(r.x)}</td><td>${esc(r.s)}</td></tr>`),'Para contratos, el periodo va de la primera a la última firma registrada, no de la ejecución. En SECOP II el supervisor es el vigente, que pudo cambiar después de la firma.',TR.length<=60)+
+ (DEC.length?t('Declaraciones de conflicto de interés (Ley 2013)',['Fecha','Entidad','Calidad','Cargo','Tipo','Posible conflicto que declaró'],DEC.map(r=>`<tr><td class="n">${esc(r.f)}</td><td>${esc(r.ent)}</td><td>${r.con?'Contratista':'Servidor público'}</td><td>${esc(r.cargo)}</td><td>${esc(r.tipo)}</td><td>${r.cf.map(esc).join(', ')}</td></tr>`),'Declarar un posible conflicto es cumplir la ley, no una falta. La fuente solo dice sí o no, sin nombres ni empresas.',DEC.length<=12):'')+
+ (APO.length||CAN.length||GAS.length||PROV.length||FF.length||FE.length?h('Campañas'):'')+
+ (FF.length?t('Elegidos que financió antes de contratar',['Elección','Elegido','Aporte','Contratos después','Valor','Sin prestación de servicios'],FF.map(p=>`<tr class="flag"><td>${esc(p.t)}</td><td>${esc(p.n)}<div class="mut">${esc(p.lug)}</div></td><td class="n">${money(p.ap)}</td><td class="n">${N(p.k)}<div class="mut">${esc(p.per)}</div></td><td class="n">${money(p.v)}</td><td class="n">${p.x||''}</td></tr>`),'Cruce LabCCP de Cuentas Claras con SECOP II. Aportar y contratar no es ilegal por sí solo: la inhabilidad depende del monto y del tipo de contrato.'):'')+
+ (FE.length?t('Financiadores de un elegido con este nombre',['Elección','Financiador','Aporte','Contratos después','Valor'],FE.map(p=>`<tr><td>${esc(p.t)}<div class="mut">${esc(p.lug)}</div></td><td>${quien(p.doc,p.n)}</td><td class="n">${money(p.ap)}</td><td class="n">${N(p.k)}</td><td class="n">${money(p.v)}</td></tr>`),FE.every(p=>p.conf)?'Cruce LabCCP de Cuentas Claras con SECOP II.':tagI+' El elegido se identifica por nombre completo, no por cédula.'):'')+
+ (APO.length?t('Aportes que hizo a campañas en 2019',['Candidato','Cargo y territorio','Tipo','Valor','Contratos que luego le firmó'],APO.map(p=>`<tr class="${p.firmo?'flag':''}"><td>${quien(p.doc===d?'':p.doc,p.n)}</td><td>${esc(p.lug)}</td><td>${esc(CCO[p.cco]||'')}<div class="mut">${esc(p.tdo)}</div></td><td class="n">${money(p.v)}</td><td class="n al">${p.firmo||''}</td></tr>`),'La base oficial no dice quién ganó. El valor se divide entre 100 porque la fuente trae los centavos pegados.'):'')+
+ (CAN.length?t('Quién financió su campaña en 2019',['Aportante','Tipo','Valor','Contratos que el consultado le firmó o supervisó'],CAN.map(p=>`<tr class="${p.con?'flag':''}"><td>${quien(p.doc===d?'':p.doc,p.n)}</td><td>${esc(CCO[p.cco]||'')}<div class="mut">${esc(p.tdo)}</div></td><td class="n">${money(p.v)}</td><td class="n al">${p.con||''}</td></tr>`),'',CAN.length<=60):'')+
+ (GAS.length?t('A quién pagó su campaña al Congreso en 2022',['Proveedor','Tipo','Concepto','Pagos','Valor'],GAS.map(p=>`<tr><td>${esc(p.n)}<div class="mut"><a href="#q=${encodeURIComponent(p.n)}" data-q="${esc(p.n)}">Buscar este nombre</a></div></td><td>${esc(p.tipo)}</td><td>${esc(p.g)}</td><td class="n">${p.k}</td><td class="n">${money(p.v)}</td></tr>`),'La fuente no trae el documento del proveedor, solo su nombre.',GAS.length<=60):'')+
+ (PROV.length?t('Campañas al Congreso de 2022 que le pagaron',['Candidato','Aspiración','Concepto','Pagos','Valor'],PROV.map(p=>`<tr><td>${quien(p.doc,p.n)}</td><td>${esc(p.lug)}</td><td>${esc(p.g)}</td><td class="n">${p.k}</td><td class="n">${money(p.v)}</td></tr>`),tagI+' Coincide el nombre completo; la fuente no trae el documento del proveedor.'):'')+
+ (ok('entc').length?h('Como entidad pública')+t('Principales contratistas de la entidad',['Contratista','Contratos','Valor','Periodo'],ok('entc').map(r=>`<tr><td>${quien(nit9(r.documento_proveedor),r.proveedor_adjudicado)}</td><td class="n">${N(r.n)}</td><td class="n">${money(+r.v)}${raro(nit9(r.documento_proveedor),+r.v,+r.n)}</td><td class="n">${per(d10(r.a),d10(r.b))}</td></tr>`),'Los 200 de mayor valor en SECOP II.')+
+  t('Quién firma por la entidad',['Ordenador del gasto','Contratos','Valor','Periodo'],firman.map(r=>`<tr><td>${quien(r.x,r.n)}</td><td class="n">${N(r.c)}</td><td class="n">${money(r.v)}</td><td class="n">${per(r.a,r.b)}</td></tr>`),'Solo contratos que traen la cédula del ordenador.'):'')+
+ h('Empresas, consorcios y contratos')+
+ t('Sociedades y entidades que representa',['Sociedad','NIT','Vínculo','Contratos','Valor','Fuente'],compAll.map(c=>`<tr><td>${esc(c.n)}</td><td>${lk(c.nit)}</td><td>${c.ok?tagR+' figura como representante legal con su documento':c.nom?tagI+' el representante legal tiene el mismo nombre; la fuente no trae su documento':tagI+' el documento coincide, pero el representante registrado es «'+esc(c.rep)+'»'}${esGrupoN(c.n)?' <span class="tag">consorcio o UT</span>':''}${c.pub?' <span class="tag">entidad pública, no es sociedad suya</span>':''}</td><td class="n">${c.k}</td><td class="n">${money(c.v)}</td><td>${esc([...c.src].join(', '))}</td></tr>`),'Empresas en cuyos contratos el consultado aparece como representante legal, por documento o por nombre. Para buscar consorcios se usan las sociedades con documento o nombre coincidente. Un homónimo puede colarse: confirma en RUES.'+(compAll.filter(c=>(c.ok||c.nom)&&!c.pub&&!esGrupoN(c.n)).length>MAXC?' Se usaron las '+MAXC+' de mayor valor.':''))+
  (reps.length?t('Representantes legales registrados de esta empresa',['Nombre','Documento','Contratos','Fuente'],reps.map(r=>`<tr><td>${esc(r.n)}</td><td>${lk(r.doc)}</td><td class="n">${r.k}</td><td>${esc([...r.src].join(', '))}</td></tr>`),'En SECOP I este campo a veces trae al ordenador del gasto de la entidad: confirma en RUES.'):'')+
  t('Consorcios y uniones temporales',['Grupo','Tipo','Creado','Integrantes y participación','Representante','Contratos','Valor'],GL.map(g=>`<tr><td>${esc(g.n)} ${g.inf?tagI:''}</td><td>${esc(g.tipo)}</td><td class="n">${esc(g.f)}</td><td>${g.m.map(x=>`${X.compOk.some(c=>c.nit===x.nit)||x.nit===d?'<b>'+esc(x.n)+'</b>':lk(x.nit,x.n)} ${x.p}%`).join('<br>')}</td><td>${esc(g.rep)}</td><td class="n">${g.con||''}</td><td class="n">${g.con?money(g.v):''}</td></tr>`),'Grupos donde participa el consultado o una sociedad vinculada. Los marcados como Inferencia se encontraron por el nombre del representante legal o por una sociedad vinculada solo por nombre. En negrilla, el consultado o su sociedad.')+
  t('Socios de consorcio',['Socio','Documento','Grupos compartidos','Con contrato','Valor de esos contratos','Antecedentes','Ejemplos'],PL.map(p=>`<tr class="${p.siri||p.mul?'flag':''}"><td>${esc(p.n)}</td><td>${lk(p.nit)}</td><td class="n">${p.g}</td><td class="n">${p.gc||''}</td><td class="n">${p.gc?money(p.v):''}</td><td class="al">${[p.siri?'SIRI: '+esc(p.siri[0].san||'sanción'):'',p.mul?p.mul+' multa(s) SECOP I':''].filter(Boolean).join('<br>')}</td><td class="mem">${p.names.map(esc).join('<br>')}</td></tr>`),'Los antecedentes se revisan solo para los socios que comparten 2 o más grupos (máximo 25).')+
  t('Entidades contratantes',['Entidad','Contratos','Valor','Contratación directa','Con alerta','Vía'],[...E.values()].sort((a,b)=>b.v-a.v).map(e=>`<tr class="${e.al?'flag':''}"><td>${esc(e.n)}</td><td class="n">${e.k}</td><td class="n">${money(e.v)}</td><td class="n">${e.dir||''}</td><td class="n al">${e.al||''}</td><td>${esc([...e.vias].map(v=>VN[v]).join(', '))}</td></tr>`))+
  t('Contratos',['Firma','Fuente','Vía','Entidad','Contratista y objeto','Modalidad','Valor','Alerta'],C.map(c=>`<tr class="${c.why.length?'flag':''}"><td class="n">${esc(c.f)}</td><td>${esc(c.src)}</td><td>${esc(c.vn)} ${c.inf?tagI:''}</td><td>${esc(c.ent)}</td><td>${esc(c.firm)}${c.url?` · <a href="${esc(c.url)}" target="_blank" rel="noopener">expediente</a>`:''}<div class="mut">${esc(String(c.obj||'').slice(0,140))}</div></td><td>${esc(c.mod)}</td><td class="n">${money(c.v)}</td><td class="al">${c.why.map(esc).join('<br>')}</td></tr>`),'En consorcios y uniones temporales el valor es el total del contrato, no la parte del integrante.',C.length<=60)+
  t('Multas y sanciones SECOP I',['Firmeza','Entidad','Resolución','Contrato','Valor'],mult.map(m=>`<tr><td class="n">${esc(d10(m.fecha_de_firmeza))}</td><td>${esc(m.nombre_entidad)}</td><td>${esc(m.numero_de_resolucion)}</td><td>${esc(m.numero_de_contrato)}</td><td class="n">${money(+m.valor_sancion)}</td></tr>`))+
- t('Como ordenador del gasto en SECOP II',['Entidad','Contratista','Documento','Contratos','Valor'],ok('s2o').map(o=>`<tr><td>${esc(o.nombre_entidad)}</td><td>${esc(o.proveedor_adjudicado)}</td><td>${lk(norm(o.documento_proveedor),o.documento_proveedor)}</td><td class="n">${esc(o.n)}</td><td class="n">${money(+o.v)}</td></tr>`),'',ok('s2o').length<=60)+
- t('Tienda Virtual del Estado',['Fecha','Entidad','Proveedor','Total','Estado'],ok('tvec').map(o=>`<tr><td class="n">${esc(d10(o.fecha))}</td><td>${esc(o.entidad)}</td><td>${esc(o.proveedor)}</td><td class="n">${money(+o.total)}</td><td>${esc(o.estado)}</td></tr>`),'',false);
+ t('Tienda Virtual del Estado',['Fecha','Entidad','Proveedor','Total','Estado'],ok('tvec').map(o=>`<tr><td class="n">${esc(d10(o.fecha))}</td><td>${esc(o.entidad)}</td><td>${esc(o.proveedor)}</td><td class="n">${money(+o.total)}</td><td>${esc(o.estado)}</td></tr>`),'',false)+tail;
+ pintaCX();
 }
+
+// tabla de conexiones con filtro por tipo de vínculo
+let cxT='';
+const CXN={fun:'Funcionarios que le firman o supervisan',con:'Contratistas que firma o supervisa',eq:'Equipo de firma y supervisión',cam:'Campañas',emp:'Empresas y representantes',soc:'Socios de consorcio',sig:'Siguieron a otra entidad',al:'Con alerta'};
+const cxF=(c,t)=>!t||(t==='sig'?c.sig&&c.sig.length:t==='al'?c.camp||c.marks.some(m=>m.al):c.tipos.has(t));
+function pintaCX(){const X=lastX,L=X.CX.filter(c=>cxF(c,cxT));const N=v=>(+v||0).toLocaleString('es-CO');
+ const b=(t,n,k)=>`<button type="button" class="sec" data-cx="${t}" aria-pressed="${cxT===t}">${esc(n)} (${N(k)})</button>`;
+ $('#cxb').innerHTML=X.CX.length?`<div class="cxf">${b('','Todas',X.CX.length)}${Object.entries(CXN).map(([t,n])=>{const k=X.CX.filter(c=>cxF(c,t)).length;return k||cxT===t?b(t,n,k):''}).join('')}</div>
+ <div class="scroll"><table><thead><tr><th>Persona o empresa</th><th>Cómo se conecta</th><th>Contratos</th><th>Valor</th><th>Entidades y periodo</th><th>También aparece en</th></tr></thead><tbody>${L.slice(0,300).map(c=>{const E=[...c.ent.values()].sort((a,b)=>a.a<b.a?-1:1);return `<tr class="${c.camp||c.inv?'flag':''}"><td>${esc(c.n)}<div class="mut">${c.doc?(esNit(c.doc)?'NIT ':'Doc. ')+esc(c.doc)+` · <a href="#d=${esc(c.doc)}" data-d="${esc(c.doc)}">Ver red</a>`:''}</div></td><td style="min-width:230px">${c.vin.map(v=>(v.s?'<b>'+esc(v.t)+'</b>':esc(v.t))+(v.inf?' '+tagI:'')).join('<br>')}</td><td class="n">${c.k?N(c.k):''}</td><td class="n">${c.v?money(c.v)+(c.tipos.has('con')?raro(c.doc,c.v,c.k):''):''}</td><td class="mem">${E.slice(0,4).map(e=>`${esc(e.n)} (${esc(e.a.slice(0,4))}${e.b.slice(0,4)!==e.a.slice(0,4)?' a '+esc(e.b.slice(0,4)):''})`).join('<br>')}${E.length>4?`<br>y ${E.length-4} más`:''}</td><td>${c.marks.map(m=>m.al?`<span class="al">${esc(m.t)}</span>`:esc(m.t)).join('<br>')}</td></tr>`}).join('')||'<tr><td colspan="6">Sin conexiones de este tipo.</td></tr>'}</tbody></table></div>
+ <p class="mut">${L.length>300?'Se muestran 300 filas; el CSV trae todas. ':''}«También aparece en» se revisa para las 150 conexiones más fuertes y exige que coincidan documento y nombre. «Siguió» significa que el primer contrato en la entidad nueva es posterior al último en las anteriores. Los contratos firmados con un consorcio se cuentan al consorcio, no a cada integrante; la pestaña Relaciones sí los abre por integrante y puede contar unos pocos más. Son relaciones para verificar, no pruebas de irregularidad.</p>`:'<p class="mut">Sin conexiones en estas fuentes.</p>'}
+function csvCX(){const q=v=>'"'+String(v??'').replace(/"/g,'""').replace(/\s+/g,' ')+'"';
+ const rows=[['nombre','documento','vinculos','contratos','valor','entidades','tambien_aparece_en'].join(';')].concat(lastX.CX.map(c=>[c.n,c.doc,c.vin.map(v=>v.t+(v.inf?' (inferencia)':'')).join(' | '),c.k,Math.round(c.v),[...c.ent.values()].map(e=>e.n+' '+e.a+' a '+e.b).join(' | '),c.marks.map(m=>m.t).join(' | ')].map(q).join(';')));
+ const u=URL.createObjectURL(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));const l=document.createElement('a');l.href=u;l.download='conexiones_'+lastX.d+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 document.body.addEventListener('click',e=>{
  const a=e.target.closest('a[data-d]');if(a){e.preventDefault();$('#q').value=a.dataset.d;consultar(a.dataset.d);scrollTo({top:0,behavior:'smooth'});return}
+ const aq=e.target.closest('a[data-q]');if(aq){e.preventDefault();$('#q').value=aq.dataset.q;$('#out').hidden=true;go(aq.dataset.q);scrollTo({top:0,behavior:'smooth'});return}
+ const fb=e.target.closest('button[data-cx]');if(fb){cxT=fb.dataset.cx;pintaCX();return}
+ if(e.target.id==='csvx'&&lastX){csvCX();return}
  if(e.target.id==='csv'&&lastX){const q=v=>'"'+String(v??'').replace(/"/g,'""').replace(/\s+/g,' ')+'"';
-  const rows=[['firma','fuente','via','inferencia','entidad','contratista','nit_contratista','modalidad','tipo','valor','ordenador','objeto','alerta','expediente'].join(';')].concat(lastX.C.map(c=>[c.f,c.src,c.vn,c.inf?'si':'no',c.ent,c.firm,c.nit,c.mod,c.tipo,Math.round(c.v||0),c.ord,c.obj,c.why.join(' | '),c.url].map(q).join(';')));
+  const rows=[['firma','fuente','via','inferencia','entidad','contratista','nit_contratista','modalidad','tipo','valor','ordenador','supervisor','objeto','alerta','expediente'].join(';')].concat(lastX.C.map(c=>[c.f,c.src,c.vn,c.inf?'si':'no',c.ent,c.firm,c.nit,c.mod,c.tipo,Math.round(c.v||0),c.ord,c.sup,c.obj,c.why.join(' | '),c.url].map(q).join(';')));
   const u=URL.createObjectURL(new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));const l=document.createElement('a');l.href=u;l.download='contratos_'+lastX.d+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 });
 
+const NC={c:'var(--co2)',p:'#e08a12',f:'#2f7fc1',e:'#8a5cc2'};
 function drawNet(X){const s=$('#net svg');const W=s.clientWidth,H=s.clientHeight;if(!W||!H)return;
  const cx=W/2,cy=H/2,R1=Math.min(W,H)*0.23,R2=Math.min(W,H)*0.42;const sm=W<520;
  const lbl=(x,y,t,col)=>{const tx=String(t||'').slice(0,sm?14:26);const anc=x<cx-10?'end':x>cx+10?'start':'middle';const dx=anc==='end'?-9:anc==='start'?9:0;const dy=anc==='middle'?(y<cy?-11:19):4;return `<text x="${x+dx}" y="${y+dy}" text-anchor="${anc}" font-size="12" fill="${col||'currentColor'}">${esc(tx)}</text>`};
- const inner=[...X.compOk.slice(0,7).map(c=>({k:'c',n:c.n})),...X.rec.slice(0,7).map(p=>({k:'p',n:p.n,al:p.siri||p.mul,w:p.g}))];
+ const fu=X.CX.filter(c=>c.tipos.has('fun')||c.tipos.has('con')||c.tipos.has('cam')).slice(0,sm?5:8);const lim=sm?3:5;
+ const inner=[...X.compOk.slice(0,lim).map(c=>({k:'c',n:c.n})),...X.rec.slice(0,lim).map(p=>({k:'p',n:p.n,al:p.siri||p.mul,w:p.g})),...fu.map(c=>({k:c.tipos.has('cam')&&!c.k?'e':'f',n:c.n,al:c.inv||c.camp,w:c.k}))];
  const E=new Map();X.C.forEach(c=>{const k=nn(c.ent);const e=E.get(k)||{n:c.ent,v:0,al:false};e.v+=c.v||0;e.al=e.al||c.why.length>0;E.set(k,e)});
  const el=[...E.values()].sort((a,b)=>b.v-a.v).slice(0,sm?8:14);
  let lines='',nodes='';
  inner.forEach((o,i)=>{const a=(i/inner.length)*Math.PI*2-Math.PI/2;const x=cx+R1*Math.cos(a),y=cy+R1*Math.sin(a);
-  lines+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${o.k==='c'?'var(--co2)':'#e08a12'}" stroke-width="${o.k==='c'?2:Math.min(5,1+(o.w||1)/2)}"/>`;
-  nodes+=(o.k==='c'?`<rect x="${x-7}" y="${y-7}" width="14" height="14" fill="var(--co2)"/>`:`<rect x="${x-6}" y="${y-6}" width="12" height="12" fill="${o.al?'var(--al)':'#e08a12'}" transform="rotate(45 ${x} ${y})"/>`)+lbl(x,y,o.n,o.al?'var(--al)':null)});
+  lines+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${NC[o.k]}" stroke-width="${o.k==='c'?2:Math.min(5,1+(o.w||1)/2)}"/>`;
+  nodes+=(o.k==='c'?`<rect x="${x-7}" y="${y-7}" width="14" height="14" fill="var(--co2)"/>`:o.k!=='p'?`<circle cx="${x}" cy="${y}" r="7" fill="${o.al?'var(--al)':NC[o.k]}"/>`:`<rect x="${x-6}" y="${y-6}" width="12" height="12" fill="${o.al?'var(--al)':'#e08a12'}" transform="rotate(45 ${x} ${y})"/>`)+lbl(x,y,o.n,o.al?'var(--al)':null)});
  el.forEach((e,i)=>{const a=(i/el.length)*Math.PI*2+Math.PI/el.length-Math.PI/2;const x=cx+R2*Math.cos(a),y=cy+R2*Math.sin(a);
   lines+=`<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="${e.al?'var(--al)':'var(--line)'}" stroke-width="${e.al?2.5:1.2}"/>`;
   nodes+=`<circle cx="${x}" cy="${y}" r="${Math.max(4,Math.min(12,Math.log10(e.v||1)-5))}" fill="${e.al?'var(--al)':'var(--mut)'}"/>`+lbl(x,y,e.n,e.al?'var(--al)':null)});
