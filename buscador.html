@@ -102,7 +102,7 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 <nav><a href="./">Tablero de contratación</a><a href="buscador.html" aria-current="page">Buscador de redes</a><a href="entidades.html">Entidades públicas</a><a href="pep.html">Personas expuestas (PEP)</a><a href="financiadores.html">Financiadores de campaña</a><a href="relaciones.html">Relaciones</a><a href="funcionarios.html">Funcionarios públicos</a></nav>
 </header>
 <main class="band">
-<form id="f"><input id="q" placeholder="Cédula, NIT o nombre de persona o empresa" autocomplete="off" aria-label="Cédula, NIT o nombre"><button type="submit">Consultar</button><button type="button" class="sec" id="cfg" aria-label="Opciones">Opciones</button></form>
+<form id="f"><input id="q" placeholder="Cédula, NIT o nombre de persona o empresa" autocomplete="off" aria-label="Cédula, NIT o nombre"><button type="submit">Consultar</button><button type="button" class="sec" id="borrar">Borrar</button><button type="button" class="sec" id="cfg" aria-label="Opciones">Opciones</button></form>
 <div id="tok" hidden style="margin-top:8px"><label>Token de aplicación de datos.gov.co (opcional, evita límites de velocidad)<input id="tokv" autocomplete="off"></label></div>
 <p id="status" class="mut" role="status">Escribe una cédula o un NIT. Una sola consulta revisa contratos, funcionarios, declaraciones, campañas, sanciones y consorcios. Si escribes un nombre, primero verás los documentos candidatos.</p>
 <div id="cands" class="cand"></div>
@@ -236,7 +236,9 @@ const mismo=(a,b)=>{const A=new Set(nn(a).split(' ').filter(Boolean)),B=new Set(
 const siguio=ents=>{const L=[...ents.values()].filter(e=>e.a).sort((x,y)=>x.a<y.a?-1:x.a>y.a?1:0);const o=[];let mx='';L.forEach((e,i)=>{if(i&&e.a>mx)o.push({de:L[i-1],a:e});if(e.b>mx)mx=e.b});return o};
 const MAXG=600,MAXC=15;
 
+let run=0;
 async function candidatos(txt){
+ const my=++run;
  status('Buscando el nombre en contratistas, funcionarios, declaraciones, campañas, PEP y sanciones. Puede tardar 20 segundos…');
  const w=nn(txt).split(' ').filter(t=>t.length>2);if(!w.length){status('Escribe al menos un nombre de 3 letras.');return}
  const like=f=>w.map(t=>`upper(${f}) like ${sq(pat(t))}`).join(' and ');
@@ -256,6 +258,7 @@ async function candidatos(txt){
   ['Candidato 2022','983a-bsim',{'$select':'can_identificacion as d,nombre_candidato as n','$where':like('nombre_candidato'),'$group':'d,n','$limit':60}],
   ...SII];
  const res=await pool(Q.map(([,id,p])=>()=>soda(id,p,30000)),8);
+ if(my!==run)return;
  const m=new Map(),mal=[];
  res.forEach((r,i)=>{if(!Array.isArray(r)){if(!mal.includes(Q[i][0]))mal.push(Q[i][0]);return}
   r.forEach(x=>{const n=x.n||nomDec([x.a,x.b,x.c,x.e]);if(!hasAll(x.r||n,w))return;const d=nit9(x.d);if(d.length<5||FALSOS.has(d))return;
@@ -264,8 +267,10 @@ async function candidatos(txt){
  if(![...m.values()].some(c=>['Contratista','Ordenador del gasto','Supervisor','Representa a la empresa'].some(f=>c.f.has(f)))){status('Ampliando la búsqueda en SECOP II. Puede tardar 30 segundos…');
   const B=[['Contratista','documento_proveedor','proveedor_adjudicado'],['Ordenador del gasto',OD,'nombre_ordenador_del_gasto'],['Supervisor',SD,'nombre_supervisor']];
   const rb=await pool(B.map(([,d,n])=>()=>soda('jbjy-vk9h',{'$select':`${d} as d,${n} as n,count(*) as k`,'$where':like(n),'$group':'d,n','$order':'k DESC','$limit':60},30000)));
+  if(my!==run)return;
   rb.forEach((r,i)=>{if(!Array.isArray(r)){mal.push(B[i][0]);return}r.forEach(x=>{const d=nit9(x.d);if(!hasAll(x.n,w)||d.length<5||FALSOS.has(d))return;const c=m.get(d)||{d,n:x.n,f:new Set()};c.f.add(B[i][0]);m.set(d,c)})})}
  let sinC=[];try{(await cgData()).filter(r=>hasAll(r[2],w)).forEach(r=>{const y=r[4]?m.get(r[4]):[...m.values()].find(c=>sameName(c.n,r[2]));if(y)y.f.add('Congreso 2026-2030');else if(r[4])m.set(r[4],{d:r[4],n:r[2],f:new Set(['Congreso 2026-2030'])});else sinC.push(r)})}catch(e){mal.push('Congreso 2026-2030')}
+ if(my!==run)return;
  const L=[...m.values()].sort((a,b)=>b.f.size-a.f.size||a.n.localeCompare(b.n,'es'));
  $('#cands').innerHTML=L.length?'<p class="mut">Elige un documento:</p>'+L.slice(0,80).map(c=>`<button class="sec" data-d="${esc(c.d)}">${esc(c.n)} · ${esc(c.d)} <span class="mut">(${esc([...c.f].join(', '))})</span></button>`).join(''):'';
  if(sinC.length)$('#cands').innerHTML+='<p class="mut">En la lista del Congreso 2026-2030, sin cédula confirmada: '+sinC.map(r=>esc(r[2])+' ('+esc(cgT(r))+', '+esc(r[3])+')').join('; ')+'. Si arriba hay un documento con otra forma de su nombre, compruébalo antes de usarlo.</p>';
@@ -274,7 +279,6 @@ async function candidatos(txt){
 const nomDec=p=>p.filter(x=>x&&!/^NO REGISTRA/i.test(x)).join(' ');
 $('#cands').onclick=e=>{const b=e.target.closest('button[data-d]');if(b){$('#q').value=b.dataset.d;consultar(b.dataset.d)}};
 
-let run=0;
 async function consultar(d){
  const my=++run;
  cxT='';$('#cands').innerHTML='';d=nit9(d);if(d.length<5){status('Documento no válido.');return}
@@ -646,6 +650,9 @@ function drawNet(X){const s=$('#net svg');const W=s.clientWidth,H=s.clientHeight
 new ResizeObserver(()=>{if(lastX)drawNet(lastX)}).observe($('#net'));
 
 function go(v){v=String(v||'').trim();if(!v)return;const d=norm(v);if(/^\d[\d.\-\s]*$/.test(v)&&d.length>=5)consultar(d).catch(x=>status('Error: '+x.message));else candidatos(v).catch(x=>status('Error: '+x.message))}
+// borra la consulta y descarta las que estén en curso
+const INI=$('#status').textContent;
+$('#borrar').onclick=()=>{run++;lastX=null;cxT='';$('#q').value='';$('#cands').innerHTML='';$('#out').hidden=true;['#ficha','#kp','#src','#net svg'].forEach(s=>$(s).innerHTML='');status(INI);history.replaceState(null,'',location.pathname+location.search);$('#q').focus()};
 $('#f').onsubmit=e=>{e.preventDefault();go($('#q').value)};
 const h0=/[#&]d=(\d{5,12})/.exec(location.hash);if(h0){$('#q').value=h0[1];go(h0[1])}
 const h1=/[#&]q=([^&]+)/.exec(location.hash);if(!h0&&h1){const v=decodeURIComponent(h1[1]).slice(0,80);$('#q').value=v;go(v)}
