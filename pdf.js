@@ -21,7 +21,7 @@ const sinCed=t=>String(t??'').replace(/(^|\n)Doc\. [\d.]+/g,'$1')
 function texto(n){let o='';n.childNodes.forEach(c=>{
  if(c.nodeType===3)o+=c.nodeValue.replace(/\s+/g,' ');
  else if(c.nodeType===1){if(c.tagName==='BR'){o+='\n';return}
-  if(c.matches('button')||(c.matches('a')&&/^(Ver red|Buscar este nombre|expediente|Ver pestaña)$/.test(c.textContent.trim())))return;
+  if(c.matches('button,.ced')||(c.matches('a')&&/^(Ver red|Buscar este nombre|expediente|Ver pestaña)$/.test(c.textContent.trim())))return;
   const t=texto(c);o+=c.matches('div,p')?'\n'+t+'\n':c.matches('.tag')?'['+t+']':t}});
  return sinCed(limpio(o).replace(/ *· *(?=\n|$)/g,'').replace(/[ \t]*\n[ \t]*/g,'\n').replace(/\n+/g,'\n').replace(/ {2,}/g,' ').trim()).replace(/\n+/g,'\n').trim()}
 const enlace=td=>{const a=[...td.querySelectorAll('a')].find(a=>/^https:\/\//.test(a.getAttribute('href')||''));return a?a.href:''};
