@@ -83,6 +83,19 @@ nav button{background:transparent;color:#fff}
 nav a[aria-current=page],nav button[aria-selected=true]{border-bottom-color:var(--ac)}
 .aviso{border-left-color:var(--ac)}
 nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-size:14px;padding:0 11px}
+@media(min-width:901px){.grid2.par{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}}
+/* filtros del tablero: años y lista de entidades */
+.lb{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}.fan{flex:1 1 100%}
+#fy{display:flex;flex-wrap:wrap;gap:6px}#fy button{min-height:40px;padding:0 13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);font-size:15px}
+#fy button[aria-pressed=true]{background:var(--co);color:#fff;border-color:var(--ac)}
+.fen{flex:1 1 340px;max-width:640px}.cbx{position:relative;margin-top:4px}#fe{width:100%;padding-right:46px;text-overflow:ellipsis}
+#fex{position:absolute;right:0;top:0;width:44px;padding:0;font-size:20px;background:none;border:0;color:var(--mut)}
+#felw{position:absolute;z-index:20;left:0;right:0;top:calc(100% + 4px);background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 30px #0003;overflow:hidden}
+#felw[hidden]{display:none}#fen{margin:0;padding:8px 12px;border-bottom:1px solid var(--line)}
+#fel{list-style:none;margin:0;padding:0;max-height:min(380px,50vh);overflow-y:auto}
+#fel li{padding:8px 12px;cursor:pointer;border-bottom:1px solid var(--line)}#fel li b{display:block;font-weight:500;font-size:15px;line-height:1.3;overflow-wrap:anywhere}#fel li span{font-size:13px;color:var(--mut)}
+#fel li.gr b{font-weight:700}#fel li:hover,#fel li[aria-selected=true]{background:var(--zone);box-shadow:inset 4px 0 0 var(--ac)}
+#que{font:600 18px/1.3 'Space Grotesk',sans-serif;margin:18px 0 0}#tab[aria-busy=true] .kpis,#tab[aria-busy=true] .grid2{opacity:.45}
 </style>
 </head>
 <body>
@@ -95,34 +108,35 @@ nav{flex-wrap:nowrap;overflow-x:auto}nav a{flex:none;white-space:nowrap;font-siz
 
 <section id="tab">
 <div class="band">
-<div class="aviso snaponly"><b>No se pudo conectar con datos.gov.co.</b> Mientras tanto ves una copia guardada el 5 de diciembre de 2026, con datos de 2024 a 2026. Recarga la página para intentar de nuevo.</div>
 <div class="filters">
-<label>Año de firma<select id="fy"></select></label>
+<div class="fan"><span class="lb" id="lby">Año de firma (puedes marcar varios)</span><div id="fy" role="group" aria-labelledby="lby"></div></div>
 <label>Departamento<select id="fd"><option value="">Todo el país</option></select></label>
-<label class="liveonly">Entidad contiene<input id="fe" placeholder="p. ej. GOBERNACION" style="width:16em"></label>
-<button id="go" class="liveonly">Actualizar</button><button type="button" class="sec" id="borrar">Borrar</button>
+<div class="fen"><label for="fe">Entidad contratante</label><div class="cbx"><input id="fe" role="combobox" aria-expanded="false" aria-controls="fel" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Cargando la lista…" disabled><button type="button" class="sec" id="fex" aria-label="Quitar la entidad" hidden>×</button>
+<div id="felw" hidden><p class="mut" id="fen" role="status"></p><ul id="fel" role="listbox" aria-label="Entidades contratantes"></ul></div></div></div>
+<button type="button" class="sec" id="borrar">Borrar</button>
 <button class="sec liveonly" id="cfg">Token</button>
 <span id="st" class="mut" style="align-self:center"></span>
 </div>
 <div id="tok" hidden style="margin-top:8px"><p class="mut">Opcional. Sin token, datos.gov.co limita las consultas. Es gratuito en datos.gov.co, en Perfil, Configuración del desarrollador. Se guarda solo en este navegador.</p><input id="tokv" placeholder="App token de Socrata" style="width:100%"></div>
+<h2 id="que"></h2>
 <div class="kpis" id="kpis"></div>
 <div class="grid2">
-<div class="card"><h2 id="t-mes">Valor firmado por mes</h2><p class="sub">Millones de pesos, SECOP II. Excluye registros de 1 billón o más, casi siempre errores de digitación.</p><div class="fig" id="mes"><svg></svg></div></div>
+<div class="card"><h2 id="t-mes">Valor firmado por año</h2><p class="sub" id="s-mes"></p><div class="fig" id="mes"><svg></svg></div></div>
 <div class="card"><h2>Departamentos</h2><p class="sub">Valor firmado. Toca uno para filtrar.</p><div class="bars" id="dep"></div></div>
 </div>
 <div class="grid2">
-<div class="card"><h2>Modalidad de contratación</h2><p class="sub">Participación en el valor firmado.<span class="nat"></span></p><div class="bars" id="mod"></div></div>
-<div class="card"><h2>Entidades con más valor por contratación directa</h2><p class="sub">Valor directo y su porcentaje dentro del total de la entidad.<span class="nat"></span></p><div class="scroll"><table id="ent"></table></div></div>
+<div class="card"><h2>Modalidad de contratación</h2><p class="sub">Participación en el valor firmado. Las cifras de contratación directa suman las dos modalidades: con ofertas y sin ofertas.</p><div class="bars" id="mod"></div></div>
+<div class="card"><h2>Entidades con más valor por contratación directa</h2><p class="sub">Valor directo y su porcentaje dentro del total de la entidad. Toca una para ver solo sus contratos.</p><div class="scroll"><table id="ent"></table></div></div>
 </div>
 <div class="card" hidden style="display:none"><h2>Alertas: inhabilitados por la Procuraduría que firmaron contratos</h2>
 <p class="sub">Cruza las sanciones vigentes del SIRI con los contratos SECOP II de los filtros elegidos. Exige la misma cédula, un nombre coincidente y una fecha de firma dentro de la sanción.<span class="liveonly"> Tarda cerca de un minuto.</span></p>
 <button id="siri" class="liveonly">Calcular alertas</button><div class="prog" id="pg" hidden><i></i></div><p id="sst" class="mut"></p>
 <div class="scroll"><table id="sal"></table></div></div>
-<div class="grid2">
-<div class="card"><h2>Proveedores con más entidades contratantes</h2><p class="sub">Empresas (NIT) ordenadas por número de entidades distintas.<span class="nat"></span></p><div class="scroll"><table id="prov"></table></div></div>
-<div class="card"><h2>Ordenador del gasto y contratista que se repiten</h2><p class="sub">Parejas con 3 o más contratos, sin contar las empresas públicas evidentes. Una pareja repetida no es irregular por sí sola.<span class="nat"></span></p><div class="scroll"><table id="par"></table></div></div>
+<div class="grid2 par">
+<div class="card"><h2 id="t-prov">Proveedores con más entidades contratantes</h2><p class="sub" id="s-prov">Empresas (NIT) ordenadas por número de entidades distintas.</p><div class="scroll"><table id="prov"></table></div></div>
+<div class="card"><h2>Ordenador del gasto y contratista que se repiten</h2><p class="sub">Parejas con 3 o más contratos, sin contar las empresas públicas evidentes. Una pareja repetida no es irregular por sí sola.</p><div class="scroll"><table id="par"></table></div></div>
 </div>
-<p class="mut">Fuentes: SECOP II Contratos (jbjy-vk9h), Antecedentes SIRI (iaeu-rcn6). Cada consulta va directo a datos.gov.co al momento de pulsar.</p>
+<p class="mut">Fuentes: SECOP II Contratos (jbjy-vk9h), Antecedentes SIRI (iaeu-rcn6). Las cifras generales salen de un resumen que se rehace cada día; al elegir una entidad, tu navegador consulta en vivo datos.gov.co. No incluye SECOP I, la plataforma anterior, ni los registros sin fecha de firma.</p>
 </div>
 </section>
 
@@ -183,87 +197,181 @@ function show(t){document.querySelectorAll('nav button').forEach(x=>x.setAttribu
 function verFicha(d){location.href='buscador.html#d='+encodeURIComponent(d)}
 document.body.addEventListener('click',e=>{const a=e.target.closest('a.doc');if(a){e.preventDefault();verFicha(a.dataset.d)}});
 
-// filtros
-const yNow=new Date().getFullYear();
-const SNAP={"Y":{"2024":{"dy":[[4084,282,3596,115,594],[85595,16726,70161,5793,6412],[2816,489,2074,85,155],[26592,4660,22462,1976,3130],[29025,4205,23378,1233,3757],[28694,2329,19449,529,1143],[16382,1574,10907,288,641],[5349,470,4124,130,228],[15209,1080,10837,214,714],[15169,1720,11810,331,1599],[9128,1357,5874,205,568],[3484,914,2063,58,308],[46997,3446,33205,1286,5455],[5974,1856,4524,371,570],[269705,54795,207336,17351,56979],[640,43,530,16,22],[656,44,471,12,19],[14614,1318,9937,331,851],[5799,1901,4215,343,1131],[20684,1508,7647,325,1700],[20307,1753,12397,363,1260],[14647,1422,10891,366,973],[15705,1471,7948,648,1115],[23254,1976,15692,330,1484],[5991,404,5126,134,943],[15519,677,13641,262,1753],[17158,1318,14955,528,1094],[4587,374,4261,188,158],[40097,3574,30719,877,2752],[6786,1376,4265,120,562],[24925,1888,16583,512,1477],[85428,6305,74647,2292,5741],[307,48,247,34,27],[627,67,343,12,48]],"dm":[[13,30,22,37,8,13,48,8,15,21,29,39],[1255,1675,1468,1435,1244,1173,1041,931,852,877,1479,3296],[5,48,26,19,16,9,18,13,71,29,61,173],[445,419,575,871,180,246,375,221,185,409,179,556],[213,508,249,273,296,210,212,287,268,630,227,831],[146,233,181,204,115,88,130,200,157,142,146,589],[221,139,93,106,124,138,76,56,76,160,57,328],[19,134,47,30,25,19,23,48,24,27,34,40],[135,113,53,61,49,57,69,116,68,73,69,218],[117,469,139,103,65,71,75,91,75,84,75,357],[60,369,93,132,33,59,79,75,81,90,46,240],[33,203,256,29,20,52,22,16,44,28,65,146],[264,337,541,182,177,173,166,167,165,378,279,618],[59,286,86,175,128,79,191,64,120,210,104,356],[4350,3384,2802,4963,3625,2974,3803,3866,4424,4005,5524,11075],[2,18,1,1,1,2,4,2,3,5,1,2],[6,12,4,2,1,1,2,5,3,2,1,4],[145,229,153,116,63,56,66,75,55,62,83,215],[10,418,255,231,148,116,81,79,127,98,73,263],[127,177,184,64,104,74,103,139,56,72,67,340],[83,208,172,98,76,89,156,61,115,172,81,442],[79,209,93,91,41,39,70,63,106,68,200,363],[206,214,142,85,96,75,88,128,92,111,68,166],[231,204,108,157,88,89,100,102,98,120,114,565],[12,106,45,16,21,15,11,44,56,39,13,28],[68,77,49,89,54,29,24,86,31,30,34,105],[73,105,120,126,72,75,88,73,127,110,118,229],[6,24,16,24,30,8,38,8,48,87,24,62],[174,346,242,331,392,154,165,175,354,179,168,895],[15,101,331,161,78,107,95,54,46,59,32,298],[108,361,278,183,168,144,107,100,87,115,92,144],[390,766,681,344,651,435,457,322,393,432,382,1052],[2,10,0,0,1,2,2,1,2,27,1,0],[4,10,5,7,3,10,7,3,5,3,4,6]],"mo":[2333,4,15406,37655,23671,10150,76,3,0,11559,8942,1890,813,4257,6609],"ent":[["FONDO UNICO DE TECNOLOGÍAS DE LA INFORMACIÓN Y L",1998,2132,1667],["DISTRITO ESPECIAL DE CIENCIA TECNOLOGIA E INNOVA",1297,4269,1389],["DISTRITO ESPECIAL INDUSTRIAL Y PORTUARIO DE BARR",6831,1941,1109],["DEPARTAMENTO DE ANTIOQUIA//",941,3179,764],["(Secretaría Distrital de Integración Social)",9256,1483,733],["INVIAS",4238,2969,603],["EJERCITO DIRECCION DE ADQUISICIONES",49,637,575],["MINISTERIO DE IGUALDAD Y EQUIDAD; EN LIQUIDACION",35,514,511]],"prov":[["830122983","Esri Colombia S.A.S",132,163,65500],["901312112","CAMERFIRMA",81,98,1129],["901406206","CRR SOLUCIONES INTEGRALES S.A.S",80,114,2174],["811009788","DISTRACOM S.A.",79,114,7811],["860007336","CAJA COLOMBIANA DE SUBSIDIO FAMILIAR COL",74,126,129073],["860002184","AXA COLPATRIA SEGUROS S.A",72,95,24695],["800210193","SISTEMAS ARIES SAS",71,74,2053],["901394655","Royal Tech Group SAS",68,83,4574]],"par":[["60375833","Ana Maria Perez Ramirez","901745508","AGREMIACION SINDICAL DE TRABAJADOR","EMPRESA SOCIAL DEL ESTADO E.S.E. HOS",38,6307],["43702243","SANDRA ARELIS DUQUE VELASQUEZ","901537748","Empresa Autonoma de El Peñol","ALCALDIA DE EL PEÑOL",32,2293],["7703543","JOHN FREDY ROJAS SUTTA","46640608","DISTRIBUIDORA DEL CENTRO IBAGUE","COIBA",30,742],["1020394034","CAROLINA ANDREA SOSA GOMEZ","901379658","KEE SERVICIOS S.A.S","MUNICIPIO DE MACEO",29,584],["31573686","SANDRA LILIANA VELASQUEZ NARANJO","900522923","ASOCIACION GREMIAL ESPECIALIZADA E","RED DE SALUD DEL ORIENTE ESE",29,18733],["8150385","LUIS BERNARDO MOLINA GRANDA","901442761","EDUNA (PROVEEDOR)","MUNICIPIO SANTA ROSA DE OSOS",27,20674],["21431758","GLORIA CECILIA NARANJO OSORIO","811040743","ASOCIACIÓN DE JUNTAS DE ACCIÓN COM","ALCALDIA ALEJANDRIA",26,1160],["800014434","NILSON NORFAIDE CASTILLO CISNEROS","901122223","EM-NOVA SAS","ALCALDIA MUNICIPIO DE CRAVO NORTE",26,849]]},"2025":{"dy":[[4379,382,3830,174,1160],[107084,26385,86469,10948,16273],[3739,827,2641,205,508],[31793,6388,25601,2708,5474],[32345,6254,26414,1487,6547],[31485,4249,20479,1338,4532],[17798,1846,11281,499,2058],[5711,754,4105,199,645],[16475,1489,11565,576,1702],[18257,2420,13779,581,3031],[10905,2385,7908,393,1117],[3489,1007,2069,359,568],[50323,5799,34431,2677,11158],[6731,1879,5299,536,974],[283323,61497,219396,22177,87172],[754,63,613,24,147],[761,77,560,22,145],[18095,1822,12976,848,2671],[6533,2320,5078,803,1495],[32965,4121,9793,1544,3939],[25442,2569,17226,915,3919],[17175,1471,13412,752,1851],[19519,2365,9956,1124,2427],[27470,2888,19431,696,4176],[6892,656,5830,245,1109],[19912,1577,17254,356,3967],[17046,2816,14605,1267,5167],[5566,444,5224,236,596],[47684,4914,37576,1542,7794],[6272,756,4436,148,666],[28210,2798,18703,935,3491],[111214,11235,99179,5187,13652],[337,30,254,10,83],[1316,89,1052,27,152]],"dm":[[20,26,53,63,65,7,22,17,23,18,20,49],[2686,2099,1840,1328,2328,2092,1941,1705,1646,3090,3944,1688],[14,51,40,28,31,32,104,43,82,132,84,185],[418,736,900,479,683,400,302,431,619,379,390,652],[652,696,301,313,591,443,679,502,331,374,601,770],[514,507,312,209,251,137,299,268,255,677,456,363],[269,180,150,151,104,106,115,73,139,181,218,159],[77,86,85,46,67,65,39,42,66,41,53,86],[184,115,107,242,76,48,99,157,45,76,120,220],[332,333,147,126,144,97,107,104,136,128,334,432],[310,282,301,172,114,174,96,181,91,302,111,251],[51,389,63,24,84,74,68,32,23,24,42,132],[501,522,459,520,537,483,378,332,297,489,779,502],[119,358,135,84,119,124,92,67,105,302,157,218],[5018,4802,3482,3495,4864,3232,3352,4580,5734,4695,7813,10431],[6,17,4,2,1,3,3,3,6,1,7,9],[5,19,14,3,4,2,3,2,4,6,1,16],[211,294,154,67,92,88,113,104,75,143,304,177],[141,718,349,205,114,137,162,99,80,89,99,127],[293,398,90,284,219,75,1182,91,147,88,70,1183],[161,273,150,64,443,154,200,190,104,266,245,318],[156,164,179,107,101,91,139,64,86,53,187,143],[219,387,193,244,108,126,188,121,106,160,260,252],[211,295,151,224,222,371,175,168,152,364,290,266],[69,112,55,17,22,41,53,54,60,64,32,78],[67,728,57,74,96,100,49,47,101,46,59,153],[254,720,139,96,137,150,197,119,295,230,180,298],[36,76,30,41,53,39,26,8,12,61,23,40],[220,452,479,315,262,421,286,276,714,373,297,820],[46,100,87,35,30,32,39,91,90,56,43,108],[197,360,249,176,189,347,281,125,92,206,265,311],[723,1027,765,785,1470,645,653,815,1271,730,1388,964],[4,2,8,1,0,0,2,2,1,2,3,5],[6,15,5,5,3,5,10,2,5,6,16,11]],"mo":[3227,0,22506,61539,23522,9895,56,4,0,13840,15327,2113,1209,6048,7287],"ent":[["DISTRITO ESPECIAL DE CIENCIA TECNOLOGIA E INNOVA",1457,7699,2108],["DEPARTAMENTO DE ANTIOQUIA//",1352,5006,1996],["SANTIAGO DE CALI DISTRITO ESPECIAL - DEPARTAMENT",2639,1585,1578],["(Secretaría Distrital de Integración Social)",14371,2212,1472],["DISTRITO ESPECIAL INDUSTRIAL Y PORTUARIO DE BARR",8728,3079,1330],["ALCALDÍA DISTRITAL DE SANTA MARTA",2973,1422,1257],["MINTRABAJO NIVEL CENTRAL*/",773,893,817],["INSTITUTO DE DEPORTES Y RECREACION DE MEDELLIN",4748,911,783]],"prov":[["860007538","FEDERACION NACIONAL DE CAFETEROS DE COLO",107,155,224374],["901394655","Royal Tech Group SAS",95,116,342114],["800210193","SISTEMAS ARIES SAS",95,97,3086],["901312112","CAMERFIRMA",91,106,989],["901406206","CRR SOLUCIONES INTEGRALES S.A.S",83,121,2020],["800103052","ORACLE COLOMBIA LTDA",75,94,64928],["891801333","CASA DEL MENOR",74,109,1174],["830122983","Esri Colombia S.A.S",74,82,22761]],"par":[["800014434","NILSON NORFAIDE CASTILLO CISNEROS","901122223","EM-NOVA SAS","ALCALDIA MUNICIPIO DE CRAVO NORTE",43,2300],["8150385","LUIS BERNARDO MOLINA GRANDA","901442761","EDUNA (PROVEEDOR)","MUNICIPIO SANTA ROSA DE OSOS",43,29422],["94386712","hector enrique de la torre benitez","901710757","FUNDACION AYUDANOS A SEGUIR SONRIE","MUNICIPIO DE EL DOVIO",42,653],["21431758","GLORIA CECILIA NARANJO OSORIO","811040743","ASOCIACIÓN DE JUNTAS DE ACCIÓN COM","ALCALDIA ALEJANDRIA",42,3049],["87455527","JOSE JAIRO LOPEZ MELO","18158345","DARWIN REYNEL YELA MUÑOZ","MUNICIPIO DE SAN MIGUEL PUTUMAYO",41,2143],["43702243","SANDRA ARELIS DUQUE VELASQUEZ","901537748","Empresa Autonoma de El Peñol","ALCALDIA DE EL PEÑOL",38,14650],["10384120391","Julio Cesar Serna Gomez","901453183","EDUR MARINILLA","MUNICIPIO DE MARINILLA",36,38343],["31573686","SANDRA LILIANA VELASQUEZ NARANJO","900522923","ASOCIACION GREMIAL ESPECIALIZADA E","RED DE SALUD DEL ORIENTE ESE",36,32152]]},"2026":{"dy":[[5728,298,5278,155,921],[108731,15578,91067,6584,25320],[3648,501,2508,103,876],[39218,5692,34754,3210,7644],[39124,4299,33914,1430,8005],[31764,3443,22037,706,9573],[18329,1789,12243,646,4982],[6298,617,5044,242,1265],[16818,1394,12415,438,4725],[20041,1699,15753,553,7040],[13923,2237,11047,388,3111],[3343,914,2528,109,565],[55250,4375,40539,1732,19670],[7546,1622,6139,358,1914],[237362,46339,189815,15063,75079],[718,60,602,45,172],[664,42,501,19,142],[20198,1606,15334,559,5594],[7795,2099,6264,755,1600],[31743,1715,10229,584,5704],[26836,2186,18879,782,7023],[14607,1169,12101,524,2144],[17918,1422,9956,633,2937],[31740,2020,24445,566,11028],[6636,595,5544,194,1388],[20372,569,18298,341,10532],[24016,1841,21785,977,6791],[6218,223,5946,129,1359],[50102,3494,41144,1155,15615],[6244,821,4687,216,1000],[32837,2478,22718,673,8401],[112263,8200,101470,3663,33464],[277,18,230,9,54],[3361,95,3111,49,1144]],"dm":[[83,8,19,8,12,8,73,25,20,22,18,1],[4815,566,447,454,370,839,1760,1497,1538,1466,1701,124],[57,15,34,29,18,30,54,49,89,47,62,15],[2178,67,322,194,230,247,306,353,597,704,470,26],[1086,300,175,131,93,476,700,306,333,317,319,62],[943,126,330,195,173,92,232,701,211,238,181,20],[585,38,52,97,102,71,206,193,116,167,148,14],[186,19,23,29,20,33,78,23,34,74,40,58],[455,41,95,95,39,49,118,152,189,82,64,15],[666,65,123,56,39,75,68,103,237,134,117,17],[737,149,140,96,66,203,376,58,181,80,97,54],[183,57,327,90,10,12,43,64,22,20,77,10],[1420,270,174,270,294,266,335,271,440,303,288,43],[326,135,158,106,106,91,44,89,361,40,137,27],[14702,1434,943,1238,2059,3713,7303,2622,1717,6074,3880,654],[15,2,1,1,2,1,28,4,3,2,2,0],[18,3,1,2,3,2,3,2,2,3,3,0],[504,140,80,64,51,85,138,116,122,122,129,54],[840,520,56,60,40,107,131,61,85,85,100,14],[428,152,64,83,120,65,213,163,122,148,152,4],[465,160,108,141,186,222,248,172,137,157,182,8],[385,25,71,93,42,28,162,97,81,85,92,9],[563,60,56,37,115,62,126,79,78,99,123,21],[659,85,128,112,138,92,202,229,96,143,120,15],[178,10,28,25,14,47,60,65,56,35,73,3],[238,29,38,20,21,14,42,52,53,29,31,2],[728,32,123,89,29,103,99,117,148,121,225,28],[120,5,2,8,32,7,9,12,11,10,7,1],[981,163,322,162,180,194,263,312,415,192,271,38],[204,22,41,55,96,22,94,115,44,109,16,4],[766,173,159,208,92,165,252,161,132,135,208,27],[2389,184,695,225,796,312,787,588,538,667,972,44],[9,0,0,0,0,0,0,5,1,1,0,0],[19,5,7,11,6,10,10,8,8,4,6,1]],"mo":[2729,0,8376,43592,14148,11417,58,6,0,9252,20086,1881,550,4363,4992],"ent":[["DISTRITO ESPECIAL INDUSTRIAL Y PORTUARIO DE BARR",14545,2729,1664],["DISTRITO ESPECIAL DE CIENCIA TECNOLOGIA E INNOVA",1403,3637,1278],["SANTIAGO DE CALI DISTRITO ESPECIAL - DEPARTAMENT",2636,714,704],["(Secretaría Distrital de Integración Social)",10962,1377,666],["DEPARTAMENTO DE ANTIOQUIA//",838,1283,587],["ARMADA NACIONAL JEFATURA DE OPERACIONES LOGISTIC",7,710,547],["AGENCIA NACIONAL DE TIERRAS - ANT",9834,607,519],["ALCALDÍA DEL DISTRITO TURÍSTICO Y CULTURAL DE CA",13100,1268,480]],"prov":[["800210193","SISTEMAS ARIES SAS",108,109,3972],["811009788","DISTRACOM S.A.",95,136,16595],["901312112","CAMERFIRMA",92,110,1065],["901394655","Royal Tech Group SAS",90,108,3440],["860007538","FEDERACION NACIONAL DE CAFETEROS DE COLO",80,103,54489],["901406206","CRR SOLUCIONES INTEGRALES S.A.S",78,118,1971],["900271100","SINFA SISTEMA DE INFORMACIÓN FINANCIERO ",77,79,6976],["800103052","ORACLE COLOMBIA LTDA",65,76,48957]],"par":[["60375833","Ana Maria Perez Ramirez","901932109","ASOPROVAN","EMPRESA SOCIAL DEL ESTADO E.S.E. HOS",45,15447],["800014434","NILSON NORFAIDE CASTILLO CISNEROS","1117458552","DIEGO BAUTISTA ROJAS","ALCALDIA MUNICIPIO DE CRAVO NORTE",40,1365],["17590091","HENRY ARLEY GALLARDO LOPEZ","901777886","VANGUARDIAS PÚBLICAS SAS","MUNICIPIO DE PUERTO RONDON",35,1163],["17286458","CAMILO ANTONIO PULGARIN SUAREZ","901595106","SOLUCIONES INTEGRALES M&P SAS","MUNICIPIO DE MESETAS",32,1474],["43702243","SANDRA ARELIS DUQUE VELASQUEZ","901537748","Empresa Autonoma de El Peñol","ALCALDIA DE EL PEÑOL",30,8782],["1020394034","CAROLINA ANDREA SOSA GOMEZ","901379658","KEE SERVICIOS S.A.S","MUNICIPIO DE MACEO",30,708],["94386712","hector enrique de la torre benitez","901710757","FUNDACION AYUDANOS A SEGUIR SONRIE","MUNICIPIO DE EL DOVIO",29,592],["98611705","ANDRES EMILIO LUJAN MONROY","901960561","SERVICIOS Y SOLUCIONES INTEGRALES ","MUNICIPIO DE ZARAGOZA",29,1654]]}}};
-const ALS=[];
-const DN=["Amazonas","Antioquia","Arauca","Atlántico","Bolívar","Boyacá","Caldas","Caquetá","Casanare","Cauca","Cesar","Chocó","Cundinamarca","Córdoba","Bogotá D.C.","Guainía","Guaviare","Huila","La Guajira","Magdalena","Meta","Nariño","No Definido","Norte de Santander","Putumayo","Quindío","Risaralda","San Andrés, Providencia y Santa Catalina","Santander","Sucre","Tolima","Valle del Cauca","Vaupés","Vichada"];
-const MO=["Concurso de méritos abierto","Concurso de méritos con precalificación","Contratación Directa (con ofertas)","Contratación directa","Contratación régimen especial","Contratación régimen especial (con ofertas)","Enajenación de bienes con sobre cerrado","Enajenación de bienes con subasta","Licitación Pública Acuerdo Marco de Precios","Licitación pública","Licitación pública Obra Publica","Mínima cuantía","Seleccion Abreviada Menor Cuantia Sin Manifestacion Interes","Selección Abreviada de Menor Cuantía","Selección abreviada subasta inversa"];
-let LIVE=false;
-function setMode(l){LIVE=l;document.body.classList.toggle('snap',!l);
- const fy=$('#fy'),cur=fy.value;fy.innerHTML='';const ys=l?Array.from({length:yNow-2017},(_,i)=>yNow-i):Object.keys(SNAP.Y).sort().reverse();ys.forEach(y=>fy.insertAdjacentHTML('beforeend',`<option>${y}</option>`));if(ys.map(String).includes(cur))fy.value=cur;
- const fd=$('#fd');fd.innerHTML='<option value="">Todo el país</option>';delete fd.dataset.loaded;
- if(!l)DN.slice().sort((a,b)=>a.localeCompare(b,'es')).forEach(d=>fd.insertAdjacentHTML('beforeend',`<option>${esc(d)}</option>`));
- $('#modo').textContent=l?'Datos en vivo de datos.gov.co (SECOP II, SIRI, PEP, SECOP I, multas, TVEC). Las coincidencias son alertas para verificar, no pruebas.':'Copia del 5 de diciembre de 2026 de datos.gov.co (SECOP II y SIRI). Las coincidencias son alertas para verificar, no pruebas.';
- document.querySelectorAll('.nat').forEach(x=>x.textContent='');if(window._finReady)finDraw()}
-setMode(false);
+const LIVE=true;
+document.querySelector('#modo').textContent='Todos los contratos de SECOP II desde 2015 en un solo tablero: elige los años, el departamento o la entidad. Las coincidencias son alertas para verificar, no pruebas.';
 
-try{const s=JSON.parse(localStorage.getItem('tabFiltros')||'{}');window._f=s}catch(e){}
-const W=()=>{const y=$('#fy').value,d=$('#fd').value,e=$('#fe').value.trim();let w=`fecha_de_firma between '${y}-01-01T00:00:00' and '${y}-12-31T23:59:59' and valor_del_contrato < 1000000000000`;if(d)w+=` and departamento=${sq(d)}`;if(e)w+=` and upper(nombre_entidad) like ${sq('%'+nn(e)+'%')}`;return w};
+// ---------- modelo único: un resumen diario de todos los años (tablero/generar.py) y consulta en vivo por entidad ----------
 const C2='jbjy-vk9h';
-const SAN=['Inhabilidad general','Destitución e inhabilidad general','Destitución'];
-function cargarSnap(){
- const y=$('#fy').value,S=SNAP.Y[y],dn=$('#fd').value,di=DN.indexOf(dn);if(!S)return;
- const sum=k=>S.dy.reduce((a,r)=>a+r[k],0);const g=k=>di>=0?S.dy[di][k]:sum(k);
- const pc=(a,b)=>b>0?Math.round(100*a/b)+'%':'';
- const A=ALS.filter(a=>a[7].slice(0,4)===y&&(di<0||a[6]===di));const ppl=new Set(A.map(a=>a[1])).size,nd=A.filter(a=>a[2]>0).length;
- $('#kpis').innerHTML=[[num(g(0)),'contratos firmados'],[mm(g(1)*1e9),'valor firmado'],[pc(g(2),g(0)),'de los contratos por contratación directa'],[pc(g(3),g(1)),'del valor por contratación directa'],[num(g(4)),'contratos con días adicionados'],[num(A.length),`contratos de ${num(ppl)} inhabilitados (${num(nd)} con destitución)`,'al']].map(([b,s,c])=>`<div class="kpi ${c||''}" ${c?'id="ksiri"':''}><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
- const D=S.dy.map((r,i)=>({d:DN[i],v:r[1]})).sort((a,b)=>b.v-a.v).slice(0,12),dmax=Math.max(...D.map(r=>r.v),1);
- $('#dep').innerHTML=D.map(r=>`<button class="bar" data-dep="${esc(r.d)}" title="${esc(r.d)}"><span ${r.d===dn?'class="al"':''}>${esc(r.d)}</span><i style="width:${(100*r.v/dmax).toFixed(1)}%"></i><em>${mm(r.v*1e9)}</em></button>`).join('');
- const M=S.mo.map((v,i)=>({m:MO[i],v})).sort((a,b)=>b.v-a.v),mt=M.reduce((s,r)=>s+r.v,0)||1;
- $('#mod').innerHTML=M.slice(0,8).map(r=>`<div class="bar" style="cursor:default"><span title="${esc(r.m)}">${esc(r.m)}</span><i style="width:${(100*r.v/mt).toFixed(1)}%"></i><em>${Math.round(100*r.v/mt)}%</em></div>`).join('');
- $('#ent').innerHTML='<thead><tr><th>Entidad</th><th>Directa</th><th>% del total</th><th>Contratos</th></tr></thead><tbody>'+S.ent.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${mm(r[3]*1e9)}</td><td class="n">${pc(r[3],r[2])}</td><td class="n">${num(r[1])}</td></tr>`).join('')+'</tbody>';
- $('#prov').innerHTML='<thead><tr><th>Proveedor</th><th>Entidades</th><th>Contratos</th><th>Valor</th></tr></thead><tbody>'+S.prov.map(r=>`<tr><td>${esc(r[1])}<div class="mut">NIT ${esc(r[0])}</div></td><td class="n">${num(r[2])}</td><td class="n">${num(r[3])}</td><td class="n">${mm(r[4]*1e6)}</td></tr>`).join('')+'</tbody>';
- $('#par').innerHTML='<thead><tr><th>Ordenador del gasto</th><th>Contratista</th><th>Entidad</th><th>Contratos</th><th>Valor</th></tr></thead><tbody>'+S.par.map(r=>`<tr><td>${esc(r[1])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td class="n">${num(r[5])}</td><td class="n">${mm(r[6]*1e6)}</td></tr>`).join('')+'</tbody>';
- document.querySelectorAll('.nat').forEach(x=>x.textContent=di>=0?' En esta copia, este cuadro muestra el total nacional del año, no el del departamento.':'');
- const dm=di>=0?S.dm[di]:S.dm.reduce((a,r)=>a.map((v,i)=>v+r[i]),Array(12).fill(0));
- mesData=dm.map((v,i)=>({m:`${y}-${String(i+1).padStart(2,'0')}`,v:v*1e9}));drawMes();
- A.sort((a,b)=>((b[2]>0)-(a[2]>0))||(b[8]-a[8]));
- $('#sal').innerHTML=A.length?'<thead><tr><th>Persona</th><th>Sanción</th><th>Vigencia</th><th>Entidad contratante</th><th>Firma</th><th>Valor</th></tr></thead><tbody>'+A.map(a=>`<tr class="flag"><td>${esc(a[0])}<div class="mut">C.C. ${esc(a[1])}</div></td><td>${a[2]>0?'<span class="al">Con destitución</span><br>':''}${esc(SAN[a[2]])}</td><td class="n">${esc(a[3])}<br>${esc(a[4])}</td><td>${esc(a[5])}<div class="mut">${esc(DN[a[6]])}</div></td><td class="n">${esc(a[7])}<br><a href="https://community.secop.gov.co/Public/Tendering/OpportunityDetail/Index?noticeUID=CO1.NTC.${esc(a[9])}&isFromPublicArea=True&isModal=true&asPopupView=true" target="_blank" rel="noopener">expediente</a></td><td class="n">${mm(a[8]*1e6)}</td></tr>`).join('')+'</tbody>':'';
- $('#sst').textContent=A.length?`${A.length} contratos encontrados. Con destitución, la Ley 80 (art. 8.1.d) inhabilita para contratar; con inhabilidad general sola, el efecto se discute. Verifica cada caso en el expediente.`:'Sin coincidencias con estos filtros.';
- $('#st').textContent='';
+let T=null,seq=0;              // T: resumen de todos los años
+const YS=new Set();            // años elegidos; vacío = todos
+let ENT=null;                  // entidad elegida: {k,l,c:[códigos de cuenta]}
+let CAT=[],CATN=new Map();     // catálogo de entidades para la lista
+const dNom=d=>d==='Distrito Capital de Bogotá'?'Bogotá D.C.':d==='No Definido'?'Sin departamento':d;
+const anosSel=()=>YS.size?T.y.filter(y=>YS.has(y)):T.y;
+const fNit=t=>t.length===9?t.replace(/(\d{3})(?=\d)/g,'$1.'):t;
+function W(){
+ const L=anosSel(),R=[];L.forEach(y=>{const u=R[R.length-1];if(u&&u[1]===y-1)u[1]=y;else R.push([y,y])});
+ let w='('+R.map(([a,b])=>`fecha_de_firma between '${a}-01-01T00:00:00' and '${b}-12-31T23:59:59'`).join(' or ')+') and valor_del_contrato < 1000000000000';
+ if($('#fd').value)w+=` and departamento=${sq($('#fd').value)}`;
+ if(ENT)w+=` and codigo_entidad in(${ENT.c.map(sq).join(',')})`;
+ return w}
+
+function armarCatalogo(){
+ const g=new Map();
+ CAT=T.ent.map(e=>{const [c,l,t,d,ciu,ot]=e;const o={c:[c],k:c,l,t,d,lug:[ciu&&nn(ciu)!==nn(T.dep[d])?ciu:'',dNom(T.dep[d])].filter(Boolean).join(', '),a:e[6],s:' '+nn(l)+' ',ords:nn(l)};
+  o.x=' '+nn([l,...ot,T.ali[t]||'',ciu,T.dep[d]].join(' '))+' ';CATN.set(c,l);if(t in T.gru)(g.get(t)||g.set(t,[]).get(t)).push(o);return o});
+ for(const [t,L] of g){L.sort((a,b)=>tot(b)-tot(a));const nom=T.gru[t]||L[0].l+' y otras cuentas del mismo NIT';
+  CAT.push({g:1,c:L.map(o=>o.c[0]),k:'nit'+t,l:nom,t,L,lug:'',s:' '+nn(nom)+' ',ords:nn(nom),x:' '+nn(nom+' '+(T.ali[t]||''))+' '})}
 }
-async function cargar(){
- if(!LIVE)return cargarSnap();
- try{localStorage.setItem('tabFiltros',JSON.stringify({y:$('#fy').value,d:$('#fd').value,e:$('#fe').value}))}catch(e){}
- const w=W();$('#st').textContent='Consultando datos.gov.co…';$('#sal').innerHTML='';$('#sst').textContent='';
- const q=(p)=>soda(C2,p).catch(e=>({error:e.message}));
- const [k,kd,ka,mes,dep,mod,ent,prov,par]=await Promise.all([
-  q({'$select':'count(*) as n,sum(valor_del_contrato) as v','$where':w}),
-  q({'$select':'count(*) as n,sum(valor_del_contrato) as v','$where':w+" and modalidad_de_contratacion like 'Contrataci_n directa%'"}),
+const tot=o=>o.a.reduce((s,r)=>s+r[1],0);
+// contratos de la cuenta con los años y el departamento elegidos
+function nSel2(o,ks,di){if(o.L)return o.L.reduce((s,x)=>s+nSel2(x,ks,di),0);return o.a.reduce((s,r)=>s+(ks.has(r[0])&&(di<0||(r[4]??o.d)===di)?r[1]:0),0)}
+const filtroK=()=>[new Set(anosSel().map(y=>T.y.indexOf(y))),T.dep.indexOf($('#fd').value)];
+
+// ---------- lista de entidades con búsqueda ----------
+let OP=[],act=-1,vis=0;
+function buscarEnt(txt){
+ const [ks,di]=filtroK(),ws=nn(txt).split(' ').filter(Boolean),nit=txt.replace(/\D/g,''),porNit=!ws.length&&nit.length>=3;
+ let R=[];
+ for(const o of CAT){let p=0;
+  if(porNit){if(!o.t.startsWith(nit.slice(0,9))&&o.k!==nit)continue}
+  else if(ws.length){if(!ws.every(w=>o.x.includes(' '+w)))continue;p=ws.every(w=>o.s.includes(' '+w))?0:1}
+  const n=nSel2(o,ks,di);if(n)R.push([o,n,p])}
+ if(txt.trim())R.sort((a,b)=>a[2]-b[2]||(b[0].g||0)-(a[0].g||0)||b[1]-a[1]);
+ else R.sort((a,b)=>a[0].ords<b[0].ords?-1:a[0].ords>b[0].ords?1:b[1]-a[1]);
+ const solas=R.filter(r=>!r[0].g);
+ OP=R.map(([o,n])=>({o,n}));
+ if(ws.length&&solas.length>1&&solas.length<=600)OP.unshift({o:{todas:1,k:'q'+nn(txt),c:solas.map(r=>r[0].c[0]),l:`Todas las que coinciden con «${txt.trim()}»`,lug:num(solas.length)+' cuentas'},n:solas.reduce((s,r)=>s+r[1],0)});
+ return solas.length}
+function pintarOp(mas){
+ const ul=$('#fel');if(!mas){ul.innerHTML='';vis=0;ul.scrollTop=0}
+ const h=OP.slice(vis,vis+100).map(({o,n},i)=>`<li role="option" id="op${vis+i}" data-i="${vis+i}" aria-selected="false"${o.g||o.todas?' class="gr"':''}><b>${esc(o.l)}</b><span>${esc([o.lug,o.g?num(o.L.length)+' cuentas':'',o.t?'NIT '+fNit(o.t):'',num(n)+(n===1?' contrato':' contratos')].filter(Boolean).join(' · '))}</span></li>`).join('');
+ ul.insertAdjacentHTML('beforeend',h);vis=Math.min(OP.length,vis+100)}
+function abrir(txt){if(!T)return;const n=buscarEnt(txt);pintarOp();act=-1;$('#felw').hidden=false;$('#fe').setAttribute('aria-expanded','true');$('#fe').removeAttribute('aria-activedescendant');
+ $('#fen').textContent=OP.length?`${num(n)} ${n===1?'entidad':'entidades'} con contratos en los filtros elegidos${txt.trim()?'':', en orden alfabético'}`:'Ninguna entidad con ese nombre en los filtros elegidos. Prueba con menos palabras o con todos los años.'}
+function cerrar(){$('#felw').hidden=true;$('#fe').setAttribute('aria-expanded','false');$('#fe').removeAttribute('aria-activedescendant')}
+function mover(i){if(!OP.length)return;act=Math.max(0,Math.min(OP.length-1,i));while(act>=vis)pintarOp(true);$('#fel').querySelectorAll('[aria-selected=true]').forEach(x=>x.setAttribute('aria-selected','false'));const li=$('#op'+act);li.setAttribute('aria-selected','true');li.scrollIntoView({block:'nearest'});$('#fe').setAttribute('aria-activedescendant','op'+act)}
+function elegir(o){ENT=o?{k:o.k,l:o.l,c:o.c,uno:o.c.length===1}:null;$('#fe').value=ENT?ENT.l:'';$('#fex').hidden=!ENT;cerrar();cargar()}
+const elegirCod=c=>{const o=CAT.find(x=>x.k===c);if(o)elegir(o)};
+$('#fe').onfocus=()=>{$('#fe').select();abrir('')};
+$('#fe').onclick=()=>{if($('#felw').hidden)abrir('')};
+$('#fe').oninput=()=>abrir($('#fe').value);
+$('#fe').onblur=()=>{cerrar();if(ENT&&!$('#fe').value.trim())elegir(null);else $('#fe').value=ENT?ENT.l:''};
+$('#fe').onkeydown=e=>{
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if($('#felw').hidden)abrir('');mover(act+(e.key==='ArrowDown'?1:-1))}
+ else if(e.key==='Enter'&&!$('#felw').hidden){e.preventDefault();const x=OP[act]||OP.find(r=>!r.o.todas);if(x&&(act>=0||$('#fe').value.trim())){elegir(x.o);$('#fe').blur()}}
+ else if(e.key==='Escape')$('#fe').blur()};
+$('#felw').onmousedown=e=>{e.preventDefault();};
+$('#fel').onclick=e=>{const li=e.target.closest('li[data-i]');if(li){elegir(OP[+li.dataset.i].o);$('#fe').blur()}};
+$('#fel').onscroll=e=>{const u=e.target;if(vis<OP.length&&u.scrollTop+u.clientHeight>u.scrollHeight-300)pintarOp(true)};
+$('#fex').onclick=()=>elegir(null);
+
+// ---------- años ----------
+function pintarAnos(){$('#fy').innerHTML=`<button type="button" data-y="" aria-pressed="${!YS.size}">Todos</button>`+T.y.slice().reverse().map(y=>`<button type="button" data-y="${y}" aria-pressed="${YS.has(y)}">${y}</button>`).join('')}
+$('#fy').onclick=e=>{const b=e.target.closest('[data-y]');if(!b)return;const y=+b.dataset.y;if(!y)YS.clear();else if(YS.has(y))YS.delete(y);else YS.add(y);if(YS.size===T.y.length)YS.clear();pintarAnos();$('#fy').querySelector(`[data-y="${b.dataset.y}"]`).focus();cargar()};
+const nomAnos=()=>{const L=anosSel();if(!YS.size)return `${T.y[0]} a ${T.y[T.y.length-1]}`;if(L.length===1)return ''+L[0];return L[L.length-1]-L[0]===L.length-1?`${L[0]} a ${L[L.length-1]}`:L.slice(0,-1).join(', ')+' y '+L[L.length-1]};
+
+// ---------- datos ----------
+function delResumen(){
+ const [ks,di]=filtroK(),en=r=>ks.has(r[0])&&(di<0||r[1]===di),V={n:0,v:0,nd:0,vd:0,na:0};
+ const mes=new Map(),dep=new Map(),mod=new Map();
+ const mas=(m,k,n,v)=>{const x=m.get(k)||m.set(k,{n:0,v:0}).get(k);x.n+=n;x.v+=v};
+ T.mes.forEach(r=>{if(!ks.has(r[0]))return;mas(dep,r[1],r[3],r[4]);if(di>=0&&r[1]!==di)return;V.n+=r[3];V.v+=r[4];mas(mes,T.y[r[0]]+'-'+String(r[2]).padStart(2,'0'),r[3],r[4])});
+ T.tip.forEach(r=>{if(!en(r))return;mas(mod,r[2],r[3],r[4]);if(T.dir.includes(r[2])){V.nd+=r[3];V.vd+=r[4]}});
+ T.adi.forEach(r=>{if(en(r))V.na+=r[2]});
+ const ent=[];T.ent.forEach(e=>{let n=0,v=0,vd=0;e[6].forEach(r=>{if(ks.has(r[0])&&(di<0||(r[4]??e[3])===di)){n+=r[1];v+=r[2];vd+=r[3]}});if(vd)ent.push({c:e[0],l:e[1],n,v:v*1e3,vd:vd*1e3})});
+ const L=(m,f)=>[...m].map(([k,x])=>({k:f(k),...x}));
+ return {...V,mes:L(mes,k=>k),dep:L(dep,k=>T.dep[k]),mod:L(mod,k=>T.mod[k]),ent:ent.sort((a,b)=>b.vd-a.vd).slice(0,15)}}
+
+// incluye «Contratación Directa (con ofertas)», que la fuente escribe con mayúscula
+const DIR="modalidad_de_contratacion like 'Contrataci_n _irecta%'";
+async function enVivo(w){
+ const S='count(*) as n,sum(valor_del_contrato) as v',q=p=>soda(C2,{'$where':w,...p});
+ const [k,ka,mes,dep,mod,ent]=await Promise.all([
+  q({'$select':S+`,sum(case(${DIR},1,true,0)) as nd,sum(case(${DIR},valor_del_contrato,true,0)) as vd`}),
   q({'$select':'count(*) as n','$where':w+' and dias_adicionados>0'}),
-  q({'$select':'date_trunc_ym(fecha_de_firma) as m,count(*) as n,sum(valor_del_contrato) as v','$where':w,'$group':'m','$order':'m'}),
-  q({'$select':'departamento,count(*) as n,sum(valor_del_contrato) as v','$where':w.replace(/ and departamento='[^']*'/,''),'$group':'departamento','$order':'v DESC','$limit':40}),
-  q({'$select':'modalidad_de_contratacion,count(*) as n,sum(valor_del_contrato) as v','$where':w,'$group':'modalidad_de_contratacion','$order':'v DESC'}),
-  q({'$select':"nombre_entidad,count(*) as n,sum(valor_del_contrato) as v,sum(case(modalidad_de_contratacion like 'Contrataci_n directa%',valor_del_contrato,true,0)) as vd",'$where':w,'$group':'nombre_entidad','$order':'vd DESC','$limit':15}),
-  q({'$select':'documento_proveedor,proveedor_adjudicado,count(*) as n,sum(valor_del_contrato) as v,count(distinct nit_entidad) as ne','$where':w+" and tipodocproveedor='NIT'",'$group':'documento_proveedor,proveedor_adjudicado','$order':'ne DESC','$limit':40}),
-  q({'$select':'n_mero_de_documento_ordenador_del_gasto,nombre_ordenador_del_gasto,documento_proveedor,proveedor_adjudicado,nombre_entidad,count(*) as n,sum(valor_del_contrato) as v','$where':w+" and n_mero_de_documento_ordenador_del_gasto not in('No definido','','-')",'$group':'n_mero_de_documento_ordenador_del_gasto,nombre_ordenador_del_gasto,documento_proveedor,proveedor_adjudicado,nombre_entidad','$having':'count(*)>=3','$order':'n DESC','$limit':150})]);
- const ok=x=>Array.isArray(x)?x:[];const errs=[k,kd,ka,mes,dep,mod,ent,prov,par].filter(x=>x&&x.error).length;
- const K=ok(k)[0]||{},KD=ok(kd)[0]||{},KA=ok(ka)[0]||{};
- const pc=(a,b)=>b>0?Math.round(100*a/b)+'%':'';
- $('#kpis').innerHTML=[[num(K.n),'contratos firmados'],[mm(K.v),'valor firmado'],[pc(+KD.n,+K.n),'de los contratos por contratación directa'],[pc(+KD.v,+K.v),'del valor por contratación directa'],[num(KA.n),'contratos con días adicionados'],['—','alertas SIRI: pulsa Calcular','al']].map(([b,s,c])=>`<div class="kpi ${c||''}" ${c?'id="ksiri"':''}><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
- // departamentos
- if(!$('#fd').dataset.loaded&&ok(dep).length){ok(dep).map(r=>r.departamento).filter(Boolean).sort((a,b)=>a.localeCompare(b,'es')).forEach(d=>$('#fd').insertAdjacentHTML('beforeend',`<option>${esc(d)}</option>`));$('#fd').dataset.loaded=1;if(window._dep){$('#fd').value=window._dep;window._dep='';return cargar()}}
- const D=ok(dep).slice(0,12),dmax=Math.max(...D.map(r=>+r.v),1),sel=$('#fd').value;
- $('#dep').innerHTML=D.map(r=>`<button class="bar" data-dep="${esc(r.departamento)}" title="${esc(r.departamento)}"><span ${r.departamento===sel?'class="al"':''}>${esc(r.departamento.replace('Distrito Capital de Bogotá','Bogotá D.C.'))}</span><i style="width:${(100*r.v/dmax).toFixed(1)}%"></i><em>${mm(r.v)}</em></button>`).join('')||'<p class="mut">Sin datos.</p>';
- const M=ok(mod),mt=M.reduce((s,r)=>s+(+r.v),0)||1;
- $('#mod').innerHTML=M.slice(0,8).map(r=>`<div class="bar" style="cursor:default"><span title="${esc(r.modalidad_de_contratacion)}">${esc(r.modalidad_de_contratacion)}</span><i style="width:${(100*r.v/mt).toFixed(1)}%"></i><em>${Math.round(100*r.v/mt)}%</em></div>`).join('');
- $('#ent').innerHTML='<thead><tr><th>Entidad</th><th>Directa</th><th>% del total</th><th>Contratos</th></tr></thead><tbody>'+ok(ent).map(r=>`<tr><td>${esc(r.nombre_entidad)}</td><td class="n">${mm(r.vd)}</td><td class="n">${pc(+r.vd,+r.v)}</td><td class="n">${num(r.n)}</td></tr>`).join('')+'</tbody>';
- $('#prov').innerHTML='<thead><tr><th>Proveedor</th><th>Entidades</th><th>Contratos</th><th>Valor</th></tr></thead><tbody>'+ok(prov).filter(r=>!PUB.test(nn(r.proveedor_adjudicado))).slice(0,15).map(r=>`<tr><td><a class="doc" href="#" data-d="${esc(norm(r.documento_proveedor))}">${esc(r.proveedor_adjudicado)}</a></td><td class="n">${num(r.ne)}</td><td class="n">${num(r.n)}</td><td class="n">${mm(r.v)}</td></tr>`).join('')+'</tbody>';
- $('#par').innerHTML='<thead><tr><th>Ordenador del gasto</th><th>Contratista</th><th>Entidad</th><th>Contratos</th><th>Valor</th></tr></thead><tbody>'+ok(par).filter(r=>!PUB.test(nn(r.proveedor_adjudicado))&&norm(r.n_mero_de_documento_ordenador_del_gasto).length>=5).slice(0,15).map(r=>`<tr><td><a class="doc" href="#" data-d="${esc(norm(r.n_mero_de_documento_ordenador_del_gasto))}">${esc(r.nombre_ordenador_del_gasto)}</a></td><td><a class="doc" href="#" data-d="${esc(norm(r.documento_proveedor))}">${esc(r.proveedor_adjudicado)}</a></td><td>${esc(r.nombre_entidad)}</td><td class="n">${num(r.n)}</td><td class="n">${mm(r.v)}</td></tr>`).join('')+'</tbody>';
- mesData=ok(mes);drawMes();
- $('#st').textContent=(errs?errs+' consultas fallaron; reintenta o agrega un token. ':'')+'Actualizado a las '+new Date().toLocaleTimeString('es-CO');
+  q({'$select':'date_trunc_ym(fecha_de_firma) as m,'+S,'$group':'m','$order':'m'}),
+  q({'$select':'departamento,'+S,'$where':w.replace(/ and departamento='(?:[^']|'')*'/,''),'$group':'departamento'}),
+  q({'$select':'modalidad_de_contratacion,'+S,'$group':'modalidad_de_contratacion'}),
+  q({'$select':`codigo_entidad,max(nombre_entidad) as e,${S},sum(case(${DIR},valor_del_contrato,true,0)) as vd`,'$group':'codigo_entidad','$order':'vd DESC','$limit':15})]);
+ const N=(L,f)=>L.map(r=>({k:f(r),n:+r.n,v:+r.v||0}));
+ return {n:+k[0].n,v:+k[0].v||0,nd:+k[0].nd||0,vd:+k[0].vd||0,na:+ka[0].n,mes:N(mes,r=>r.m.slice(0,7)),dep:N(dep,r=>r.departamento),mod:N(mod,r=>r.modalidad_de_contratacion),
+  ent:ent.map(r=>({c:r.codigo_entidad,l:CATN.get(r.codigo_entidad)||r.e,n:+r.n,v:+r.v||0,vd:+r.vd||0}))}}
+
+const provVivo=w=>soda(C2,{'$select':'documento_proveedor,proveedor_adjudicado,count(*) as n,sum(valor_del_contrato) as v,count(distinct nit_entidad) as ne','$where':w+" and tipodocproveedor='NIT'",'$group':'documento_proveedor,proveedor_adjudicado','$order':ENT?'v DESC':'ne DESC,n DESC','$limit':60})
+ .then(L=>L.filter(r=>!PUB.test(nn(r.proveedor_adjudicado))).slice(0,15).map(r=>[norm(r.documento_proveedor),r.proveedor_adjudicado,+r.ne,+r.n,+r.v||0]));
+const parVivo=w=>soda(C2,{'$select':'n_mero_de_documento_ordenador_del_gasto as od,nombre_ordenador_del_gasto as o,documento_proveedor as d,proveedor_adjudicado as p,nombre_entidad as e,count(*) as n,sum(valor_del_contrato) as v','$where':w+" and n_mero_de_documento_ordenador_del_gasto not in('No definido','','-')",'$group':'od,o,d,p,e','$having':'count(*)>=3','$order':'n DESC,v DESC','$limit':200})
+ .then(L=>L.filter(r=>!PUB.test(nn(r.p))&&norm(r.od).length>=5).slice(0,15).map(r=>[norm(r.od),r.o,norm(r.d),r.p,r.e,+r.n,+r.v||0]));
+
+// ---------- pintar ----------
+const pc=(a,b)=>b>0?Math.round(100*a/b)+'%':'';
+const doc=(d,t)=>d&&d.length>=5?`<a class="doc" href="#" data-d="${esc(d)}">${esc(t)}</a>`:esc(t);
+function pintar(V){
+ $('#kpis').innerHTML=[[num(V.n),V.n===1?'contrato firmado':'contratos firmados'],[mm(V.v),'valor firmado'],[pc(V.nd,V.n)||'0%','de los contratos por contratación directa'],[pc(V.vd,V.v)||'0%','del valor por contratación directa'],[num(V.na),'contratos con días adicionados']].map(([b,s])=>`<div class="kpi"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+ const sel=$('#fd').value,D=V.dep.sort((a,b)=>b.v-a.v).slice(0,12),dm=Math.max(...D.map(r=>r.v),1);
+ $('#dep').innerHTML=D.map(r=>`<button class="bar" data-dep="${esc(r.k)}" title="${esc(dNom(r.k))}"><span ${r.k===sel?'class="al"':''}>${esc(dNom(r.k))}</span><i style="width:${(100*r.v/dm).toFixed(1)}%"></i><em>${mm(r.v)}</em></button>`).join('')||'<p class="mut">Sin contratos con estos filtros.</p>';
+ const M=V.mod.sort((a,b)=>b.v-a.v),mt=M.reduce((s,r)=>s+r.v,0)||1;
+ $('#mod').innerHTML=M.slice(0,8).map(r=>`<div class="bar" style="cursor:default"><span title="${esc(r.k)}">${esc(r.k)}</span><i style="width:${(100*r.v/mt).toFixed(1)}%"></i><em>${Math.round(100*r.v/mt)}%</em></div>`).join('')||'<p class="mut">Sin contratos con estos filtros.</p>';
+ $('#ent').innerHTML='<thead><tr><th>Entidad</th><th>Directa</th><th>% del total</th><th>Contratos</th></tr></thead><tbody>'+V.ent.map(r=>`<tr><td><a href="#" data-ent="${esc(r.c)}">${esc(r.l)}</a></td><td class="n">${mm(r.vd)}</td><td class="n">${pc(r.vd,r.v)}</td><td class="n">${num(r.n)}</td></tr>`).join('')+'</tbody>';
+ const A=anosSel(),m=new Map(V.mes.map(r=>[r.k,r]));
+ if(A.length===1)mesData=Array.from({length:12},(_,i)=>{const k=`${A[0]}-${String(i+1).padStart(2,'0')}`;return {t:MS[i],...(m.get(k)||{n:0,v:0})}});
+ else mesData=A.map(y=>{const o={t:''+y,y,n:0,v:0};V.mes.forEach(r=>{if(+r.k.slice(0,4)===y){o.n+=r.n;o.v+=r.v}});return o});
+ $('#t-mes').textContent=A.length===1?'Valor firmado por mes, '+A[0]:'Valor firmado por año';
+ $('#s-mes').textContent=(A.length===1?'':'Toca una barra para ver solo ese año. Las entidades entraron a SECOP II de forma gradual: los primeros años están incompletos y el aumento no significa por sí solo más contratación. ')+'Excluye registros de 1 billón o más, casi siempre errores de digitación.';
+ drawMes()}
+function pintarProv(L){$('#t-prov').textContent=ENT?'Proveedores con más valor contratado':'Proveedores con más entidades contratantes';$('#s-prov').textContent=ENT?'Empresas (NIT) ordenadas por valor firmado con lo elegido.':'Empresas (NIT) ordenadas por número de entidades distintas.';
+ const e=!(ENT&&ENT.uno);$('#prov').innerHTML=L.length?`<thead><tr><th>Proveedor</th>${e?'<th>Entidades</th>':''}<th>Contratos</th><th>Valor</th></tr></thead><tbody>`+L.map(r=>`<tr><td>${doc(r[0],r[1])}</td>${e?`<td class="n">${num(r[2])}</td>`:''}<td class="n">${num(r[3])}</td><td class="n">${mm(r[4])}</td></tr>`).join('')+'</tbody>':vacio('Sin empresas con estos filtros.')}
+function pintarPar(L){const e=!(ENT&&ENT.uno);$('#par').innerHTML=L.length?'<thead><tr><th>Ordenador del gasto</th><th>Contratista</th>'+(e?'<th>Entidad</th>':'')+'<th>Contratos</th><th>Valor</th></tr></thead><tbody>'+L.map(r=>`<tr><td>${doc(r[0],r[1])}</td><td>${doc(r[2],r[3])}</td>${e?`<td>${esc(r[4])}</td>`:''}<td class="n">${num(r[5])}</td><td class="n">${mm(r[6])}</td></tr>`).join('')+'</tbody>':vacio('Sin parejas con 3 o más contratos en estos filtros.')}
+const vacio=t=>`<tbody><tr><td class="mut">${t}</td></tr></tbody>`;
+const FALLO='No respondió datos.gov.co. <button type="button" class="sec otra">Intentar de nuevo</button>';
+
+async function cargar(){
+ if(!T)return;
+ const my=++seq,w=W(),A=anosSel(),d=$('#fd').value,di=T.dep.indexOf(d);
+ try{localStorage.setItem('tabFiltros2',JSON.stringify({y:[...YS],d,e:ENT&&!/^q/.test(ENT.k)?ENT.k:''}))}catch(e){}
+ $('#que').textContent=[ENT?ENT.l:'Todas las entidades',d?dNom(d):'todo el país',nomAnos()].join(' · ');
+ const corte=new Date(T.gen).toLocaleDateString('es-CO',{day:'numeric',month:'long',year:'numeric',timeZone:'America/Bogota'});
+ const espera=vacio('Calculando en datos.gov.co… puede tardar hasta un minuto con varios años.');
+ if(!ENT){
+  pintar(delResumen());
+  const k=!YS.size?(di<0?'':'d'+di):A.length===1&&di<0?String(A[0]):null,L=k===null?null:T.lis[k];
+  if(L){pintarProv(L.prov);pintarPar(L.par);$('#st').textContent=`Datos al ${corte}`;return}
+  $('#prov').innerHTML=$('#par').innerHTML=espera;$('#st').textContent=`Datos al ${corte}; faltan dos cuadros…`;
+ }else{$('#st').textContent='Consultando datos.gov.co en vivo…';$('#tab').setAttribute('aria-busy','true')}
+ const sigue=()=>my===seq;let mal=0;
+ const paso=(p,ok,no)=>p.then(x=>{if(sigue())ok(x)},()=>{if(sigue()){mal++;no()}});
+ await Promise.all([ENT?paso(enVivo(w),pintar,()=>{$('#kpis').innerHTML=`<p class="mut">${FALLO}</p>`;['#dep','#mod','#ent'].forEach(s=>$(s).innerHTML='');mesData=[];drawMes()}):0,
+  paso(provVivo(w),pintarProv,()=>$('#prov').innerHTML=vacio(FALLO)),paso(parVivo(w),pintarPar,()=>$('#par').innerHTML=vacio(FALLO))]);
+ if(!sigue())return;$('#tab').removeAttribute('aria-busy');
+ $('#st').textContent=mal?'Parte de la consulta no respondió.':ENT?'Consulta en vivo hecha a las '+new Date().toLocaleTimeString('es-CO'):`Datos al ${corte}`;
 }
+$('#tab').addEventListener('click',e=>{if(e.target.closest('.otra'))return cargar();const a=e.target.closest('[data-ent]');if(a){e.preventDefault();elegirCod(a.dataset.ent);scrollTo({top:0,behavior:'smooth'})}});
+
+const MS=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 let mesData=[];
 function drawMes(){const s=$('#mes svg');const Wd=s.clientWidth,H=s.clientHeight;if(!Wd)return;const L=mesData;if(!L.length){s.innerHTML='';return}
- const pad={l:Wd<520?52:70,r:8,t:10,b:24};const mx=Math.max(...L.map(r=>+r.v))||1;const bw=(Wd-pad.l-pad.r)/L.length;
- const ms=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];let o='';
- for(let i=0;i<=3;i++){const v=mx*i/3,y=H-pad.b-(H-pad.t-pad.b)*i/3;o+=`<line x1="${pad.l}" x2="${Wd-pad.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pad.l-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--mut)">${Math.round(v/1e9).toLocaleString('es-CO')} mil M</text>`}
- L.forEach((r,i)=>{const h=(H-pad.t-pad.b)*(+r.v)/mx;const x=pad.l+i*bw+bw*0.15;o+=`<rect x="${x}" y="${H-pad.b-h}" width="${bw*0.7}" height="${h}" fill="var(--co2)"><title>${esc(ms[+r.m.slice(5,7)-1])}: ${esc(mm(r.v))}${r.n!=null?', '+esc(num(r.n))+' contratos':''}</title></rect><text x="${x+bw*0.35}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mut)">${esc(Wd<520?ms[+r.m.slice(5,7)-1][0]:ms[+r.m.slice(5,7)-1])}</text>`});
+ const pad={l:Wd<520?52:70,r:8,t:10,b:24};const mx=Math.max(...L.map(r=>+r.v))||1;const bw=(Wd-pad.l-pad.r)/L.length;let o='';
+ const u=mx>=3e12?[1e12,'bill.']:mx>=3e9?[1e9,'mil M']:[1e6,'M'];
+ for(let i=0;i<=3;i++){const v=mx*i/3,y=H-pad.b-(H-pad.t-pad.b)*i/3;o+=`<line x1="${pad.l}" x2="${Wd-pad.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pad.l-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--mut)">${(v/u[0]).toLocaleString('es-CO',{maximumFractionDigits:mx/u[0]<10?1:0})} ${u[1]}</text>`}
+ L.forEach((r,i)=>{const h=(H-pad.t-pad.b)*(+r.v)/mx;const x=pad.l+i*bw+bw*0.15;const t=Wd<520?(r.y?'’'+r.t.slice(2):r.t[0]):r.t;o+=`<g${r.y?` data-ba="${r.y}" style="cursor:pointer"`:''}><rect x="${pad.l+i*bw}" y="${pad.t}" width="${bw}" height="${H-pad.t}" fill="transparent"/><rect x="${x}" y="${H-pad.b-h}" width="${bw*0.7}" height="${h}" fill="var(--co2)"/><title>${esc(r.t)}: ${esc(mm(r.v))}, ${esc(num(r.n))} contratos</title><text x="${x+bw*0.35}" y="${H-6}" text-anchor="middle" font-size="11" fill="var(--mut)">${esc(t)}</text></g>`});
  s.innerHTML=o}
 const roM=new ResizeObserver(drawMes);roM.observe($('#mes'));
+$('#mes').onclick=e=>{const g=e.target.closest('[data-ba]');if(g){YS.clear();YS.add(+g.dataset.ba);pintarAnos();cargar()}};
 $('#dep').onclick=e=>{const b=e.target.closest('[data-dep]');if(b){$('#fd').value=$('#fd').value===b.dataset.dep?'':b.dataset.dep;cargar()}};
-$('#go').onclick=cargar;$('#borrar').onclick=()=>{$('#fy').selectedIndex=0;$('#fd').value='';$('#fe').value='';cargar()};$('#fy').onchange=()=>{if(!LIVE)cargar()};$('#fd').onchange=()=>{if(!LIVE)cargar()};
+$('#borrar').onclick=()=>{YS.clear();pintarAnos();$('#fd').value='';elegir(null)};$('#fd').onchange=cargar;
+
+async function iniciar(){
+ $('#st').textContent='Cargando el resumen de todos los años…';
+ // la rama datos-tablero se rehace a diario; si no responde, sirve la copia que viene con la página
+ for(const u of ['https://raw.githubusercontent.com/LabCCP/MapaContratacion/datos-tablero/tablero.json','tablero.json']){
+  try{const c=new AbortController(),t=setTimeout(()=>c.abort(),20000),r=await fetch(u,{signal:c.signal});if(r.ok)T=await r.json();clearTimeout(t);if(T&&T.ent)break;T=null}catch(e){T=null}}
+ if(!T){$('#st').innerHTML='No se pudo cargar el resumen. Recarga la página para intentar de nuevo.';return}
+ armarCatalogo();
+ $('#fd').insertAdjacentHTML('beforeend',T.dep.slice().sort((a,b)=>dNom(a).localeCompare(dNom(b),'es')).map(d=>`<option value="${esc(d)}">${esc(dNom(d))}</option>`).join(''));
+ let s={};try{s=JSON.parse(localStorage.getItem('tabFiltros2')||'{}')}catch(e){}
+ (s.y||[]).forEach(y=>{if(T.y.includes(y))YS.add(y)});if(s.d&&T.dep.includes(s.d))$('#fd').value=s.d;
+ $('#fe').disabled=false;$('#fe').placeholder=`Busca entre ${num(T.ent.length)} entidades`;pintarAnos();
+ const o=s.e&&CAT.find(x=>x.k===s.e);if(o)elegir(o);else cargar()}
 
 // alertas SIRI
 let SIRI=null;
@@ -420,9 +528,7 @@ $('#ny').onchange=()=>{nSel=-1;finFill();finDraw()};
 $('#nx').onclick=()=>{$('#nd').value='';$('#nc').value='';$('#np').value='';$('#nq').value='';nSel=-1;finDraw()};
 $('#ne').onclick=e=>{const tr=e.target.closest('tr[data-e]');if(tr){const i=+tr.dataset.e;nSel=nSel===i?-1:i;finDraw()}};
 finFill();finDraw();window._finReady=1;
-cargar();
-(async()=>{try{const c=new AbortController();const t=setTimeout(()=>c.abort(),8000);const r=await fetch(API+'jbjy-vk9h.json?$select=id_contrato&$limit=1',{signal:c.signal});clearTimeout(t);if(!r.ok)return;await r.json();
- setMode(true);const s=window._f||{};if(s.y&&[...$('#fy').options].some(o=>o.value==s.y))$('#fy').value=s.y;if(s.e)$('#fe').value=s.e;window._dep=s.d||'';cargar()}catch(e){}})();
+iniciar();
 }
 </script>
 </body>
