@@ -190,9 +190,18 @@ const vars=d=>{const p=d.replace(/\B(?=(\d{3})+$)/g,'.'),k=dv(d);const b=[d,p];r
 // lista corta para consultas de muchos documentos (la dirección tiene un largo máximo)
 const inc=(f,a)=>inq(f,flat(a.map(d=>[d,...(esNit(d)?[d+dv(d)]:[])])));
 const inv=(f,a)=>inq(f,flat([].concat(a).map(vars)));
-const S2SEL='id_contrato,codigo_proveedor,nombre_entidad,nit_entidad,departamento,modalidad_de_contratacion,tipo_de_contrato,estado_contrato,fecha_de_firma,proveedor_adjudicado,documento_proveedor,nombre_representante_legal,identificaci_n_representante_legal,valor_del_contrato,nombre_ordenador_del_gasto,n_mero_de_documento_ordenador_del_gasto,nombre_supervisor,n_mero_de_documento_supervisor,objeto_del_contrato,urlproceso';
+const S2SEL='id_contrato,codigo_proveedor,es_grupo,nombre_entidad,nit_entidad,departamento,modalidad_de_contratacion,tipo_de_contrato,estado_contrato,fecha_de_firma,proveedor_adjudicado,documento_proveedor,nombre_representante_legal,identificaci_n_representante_legal,valor_del_contrato,nombre_ordenador_del_gasto,n_mero_de_documento_ordenador_del_gasto,nombre_supervisor,n_mero_de_documento_supervisor,objeto_del_contrato,urlproceso';
 const S1SEL='uid,nombre_entidad,nit_de_la_entidad,modalidad_de_contratacion,fecha_de_firma_del_contrato,nom_razon_social_contratista,identificacion_del_contratista,nombre_del_represen_legal,identific_representante_legal,cuantia_contrato,valor_total_de_adiciones,objeto_del_contrato_a_la,ruta_proceso_en_secop_i';
-const GSEL='codigo_grupo,nombre_grupo,tipo_empresa_grupo,fecha_creaci_n_grupo,nombre_representante_legal_grupo,codigo_participante,nombre_participante,nit_participante,participacion,es_lider_del_grupo';
+const GSEL='codigo_grupo,nit_grupo,nombre_grupo,tipo_empresa_grupo,fecha_creaci_n_grupo,nombre_representante_legal_grupo,codigo_participante,nombre_participante,nit_participante,participacion,es_lider_del_grupo';
+// proponentes plurales: consorcios, uniones temporales y promesas de sociedad futura
+const plural=n=>/^(CONSORCIO|UNION TEMPORAL|U ?T|PROMESA)\b/.test(nn(n));
+// nombre completo con sus números: «Consorcio Vial 2019» y «Consorcio Vial 2021» son distintos
+const clave=n=>String(n||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim();
+// suma una fila de Grupos de Proveedores (un integrante) al mapa de grupos
+const arma=(M,r,inf)=>{const g=M.get(r.codigo_grupo)||{cod:r.codigo_grupo,n:r.nombre_grupo,nit:nit9(r.nit_grupo),tipo:r.tipo_empresa_grupo,f:d10(r.fecha_creaci_n_grupo),rep:r.nombre_representante_legal_grupo,m:[],con:0,v:0,inf};
+ const nit=nit9(r.nit_participante);const y=g.m.find(x=>x.nit===nit&&x.n===r.nombre_participante);if(y)y.p=Math.max(y.p,+r.participacion||0);else g.m.push({nit,n:r.nombre_participante,p:+r.participacion||0,lid:/verdad|true|si/i.test(r.es_lider_del_grupo||'')});M.set(r.codigo_grupo,g)};
+const pct=x=>x.p?' '+x.p.toLocaleString('es-CO',{maximumFractionDigits:2})+'%':'';
+const intTxt=g=>g.m.map(x=>x.n+(x.nit.length>=5?' ('+x.nit+')':'')+pct(x)).join(' | ');
 delete S.grp;
 const OD='n_mero_de_documento_ordenador_del_gasto',SD='n_mero_de_documento_supervisor';
 // contratos que nunca se firmaron: no cuentan
@@ -385,8 +394,7 @@ async function consultar(d){
  const mem=flat(await pool(chunk(codes,120).map(c=>()=>soda('ceth-n4bn',{'$select':GSEL,'$where':inq('codigo_grupo',c),'$limit':20000}))));
  if(my!==run)return;
  const G=new Map();
- mem.forEach(r=>{const g=G.get(r.codigo_grupo)||{cod:r.codigo_grupo,n:r.nombre_grupo,tipo:r.tipo_empresa_grupo,f:d10(r.fecha_creaci_n_grupo),rep:r.nombre_representante_legal_grupo,m:[],con:0,v:0,inf:!byPart.has(r.codigo_grupo)};
-  const nit=nit9(r.nit_participante);if(!g.m.some(x=>x.nit===nit&&x.n===r.nombre_participante))g.m.push({nit,n:r.nombre_participante,p:+r.participacion||0,lid:/verdad|true|si/i.test(r.es_lider_del_grupo||'')});G.set(r.codigo_grupo,g)});
+ mem.forEach(r=>arma(G,r,!byPart.has(r.codigo_grupo)));
 
  // Paso 3: contratos de los consorcios y de las sociedades vinculadas
  status('Paso 4 de 6: buscando contratos de consorcios y sociedades vinculadas…');
@@ -412,8 +420,8 @@ async function consultar(d){
   if(o.via==='directo'&&(o.od===d&&mismo(nombre,o.ord)||o.sd===d&&mismo(nombre,o.sup)))why.push('El contratista figura también como '+(o.od===d?'ordenador':'supervisor')+' de su propio contrato: puede ser error de registro');
   if(o.adi&&o.v&&o.adi>o.v*0.5)why.push('Adiciones mayores al 50% del valor inicial');
   o.why=why;C.push(o)};
- const s1=(r,via,inf,vn)=>({id:r.uid?'1|'+r.uid:'',src:'SECOP I',via,inf,vn,ent:r.nombre_entidad,f:d10(r.fecha_de_firma_del_contrato),v:+r.cuantia_contrato||0,adi:+r.valor_total_de_adiciones||0,firm:r.nom_razon_social_contratista,nit:nit9(r.identificacion_del_contratista),mod:r.modalidad_de_contratacion,obj:r.objeto_del_contrato_a_la,ne:nit9(r.nit_de_la_entidad),url:r.ruta_proceso_en_secop_i&&r.ruta_proceso_en_secop_i.url});
- const s2=(r,via,inf,vn)=>({id:r.id_contrato?'2|'+r.id_contrato:'',src:'SECOP II',via,inf,vn,ent:r.nombre_entidad,dep:r.departamento,f:d10(r.fecha_de_firma),v:+r.valor_del_contrato||0,firm:r.proveedor_adjudicado,nit:nit9(r.documento_proveedor),mod:r.modalidad_de_contratacion,tipo:r.tipo_de_contrato,obj:r.objeto_del_contrato,ord:r.nombre_ordenador_del_gasto,od:cedula(r.n_mero_de_documento_ordenador_del_gasto),sup:r.nombre_supervisor,sd:cedula(r.n_mero_de_documento_supervisor),ne:nit9(r.nit_entidad),url:r.urlproceso&&r.urlproceso.url});
+ const s1=(r,via,inf,vn)=>({id:r.uid?'1|'+r.uid:'',src:'SECOP I',via,inf,vn,ent:r.nombre_entidad,f:d10(r.fecha_de_firma_del_contrato),v:+r.cuantia_contrato||0,adi:+r.valor_total_de_adiciones||0,firm:r.nom_razon_social_contratista,rl:r.nombre_del_represen_legal,nit:nit9(r.identificacion_del_contratista),mod:r.modalidad_de_contratacion,obj:r.objeto_del_contrato_a_la,ne:nit9(r.nit_de_la_entidad),url:r.ruta_proceso_en_secop_i&&r.ruta_proceso_en_secop_i.url});
+ const s2=(r,via,inf,vn)=>({id:r.id_contrato?'2|'+r.id_contrato:'',src:'SECOP II',via,inf,vn,ent:r.nombre_entidad,dep:r.departamento,f:d10(r.fecha_de_firma),v:+r.valor_del_contrato||0,firm:r.proveedor_adjudicado,rl:r.nombre_representante_legal,cod:r.codigo_proveedor,gr:/^s/i.test(r.es_grupo||''),nit:nit9(r.documento_proveedor),mod:r.modalidad_de_contratacion,tipo:r.tipo_de_contrato,obj:r.objeto_del_contrato,ord:r.nombre_ordenador_del_gasto,od:cedula(r.n_mero_de_documento_ordenador_del_gasto),sup:r.nombre_supervisor,sd:cedula(r.n_mero_de_documento_supervisor),ne:nit9(r.nit_entidad),url:r.urlproceso&&r.urlproceso.url});
  ok('s2c').forEach(r=>add(s2(r,'directo',false,'Contratista directo')));
  ok('s1c').forEach(r=>add(s1(r,'directo',false,'Contratista directo')));
  gCon.forEach(r=>{const g=G.get(r.codigo_proveedor);if(!g)return;const o=s2(r,'grupo',g.inf,'Integrante de '+g.n);
@@ -426,6 +434,26 @@ async function consultar(d){
  soc2.forEach(r=>add(s2(r,'soc',false,'Sociedad vinculada '+r.proveedor_adjudicado)));
  soc1.forEach(r=>add(s1(r,'soc',false,'Sociedad vinculada '+r.nom_razon_social_contratista)));
  C.sort((a,b)=>(b.f||'').localeCompare(a.f||''));
+
+ // integrantes de cada proponente plural que aparece en los contratos.
+ // SECOP II marca los grupos y su código lleva a los integrantes. SECOP I no publica integrantes: solo se toman de SECOP II
+ // si coincide el NIT del grupo, o el nombre completo y el representante, y si no hay dos composiciones posibles
+ status('Paso 4 de 6: buscando quiénes integran los consorcios y uniones temporales…');
+ const IG=new Map(G),falt=[...new Set(C.filter(c=>c.gr&&c.cod&&!IG.has(c.cod)).map(c=>c.cod))];
+ const suel=C.filter(c=>!c.gr&&plural(c.firm)),nitS=[...new Set([...(esEmp?[d]:[]),...suel.map(c=>c.nit).filter(esNit)])],nomS=[...new Set(suel.map(c=>String(c.firm).toUpperCase().replace(/\s+/g,' ').trim()))];
+ const gs=w=>()=>soda('ceth-n4bn',{'$select':GSEL,'$where':w,'$limit':20000});
+ const gi=await pool([...chunk(falt,120).map(c=>gs(inq('codigo_grupo',c))),...chunk(nitS,60).map(c=>gs(inc('nit_grupo',c))),...chunk(nomS,30).map(c=>gs(inq('upper(nombre_grupo)',c)))]);
+ if(my!==run)return;const giMal=nerr(gi)>0;if(giMal)errs.push('Integrantes de consorcios');
+ {const M=new Map();flat(gi).forEach(r=>IG.has(r.codigo_grupo)||arma(M,r,false));M.forEach((g,k)=>IG.set(k,g))}
+ const LG=[...IG.values()],unica=L=>L.length&&new Set(L.map(g=>g.m.map(x=>x.nit+':'+x.p).sort().join())).size===1?L[0]:null;
+ C.forEach(c=>{
+  if(c.gr){c.g=IG.get(c.cod);c.gi=!!c.g&&nn(c.firm)!=='NO DEFINIDO'&&clave(c.firm)!==clave(c.g.n)&&sim(c.firm,c.g.n)<0.6}
+  else if(plural(c.firm)){c.g=esNit(c.nit)&&unica(LG.filter(g=>g.nit===c.nit&&(clave(g.n)===clave(c.firm)||sim(g.n,c.firm)>=0.6)))||null;
+   if(!c.g){c.g=unica(LG.filter(g=>clave(g.n)===clave(c.firm)&&mismo(g.rep,c.rl)));c.gi=!!c.g}}
+  if(!c.g&&(c.gr||plural(c.firm)))c.sg=giMal?'No se pudieron consultar sus integrantes; vuelve a intentar.':c.src==='SECOP I'?'SECOP I no publica sus integrantes; revisa el expediente.':'SECOP II no registra sus integrantes; revisa el expediente.'});
+ compAll.forEach(c=>{const z=C.find(z=>z.nit===c.nit&&z.g&&!z.gi)||C.find(z=>z.nit===c.nit&&z.g);if(z){c.g=z.g;c.gi=z.gi}});
+ // cuando el consultado es él mismo un proponente plural
+ const OWN=esEmp?[...new Map([...C.filter(c=>c.via==='directo'&&c.g).map(c=>[c.g.cod,{g:c.g,inf:c.gi}]),...LG.filter(g=>g.nit===d).map(g=>[g.cod,{g,inf:false}])]).values()]:[];
 
  // socios de consorcio
  const P=new Map();const idset=new Set(ids);
@@ -518,6 +546,7 @@ async function consultar(d){
  compOk.forEach(c=>{const x=cx(c.nit,c.n);x.tipos.add('emp');x.emp=true;x.vin.push({t:'El consultado figura como su representante legal',inf:!c.ok});x.pts+=30});
  reps.forEach(r=>{const x=cx(r.doc,r.n);x.tipos.add('emp');x.vin.push({t:`Figura como representante legal del consultado en ${r.k} contrato${r.k>1?'s':''}`});x.pts+=30});
  PL.forEach(p=>{const x=cx(p.nit,p.n);x.tipos.add('soc');x.vin.push({t:`Comparte ${p.g} consorcio${p.g>1?'s o uniones temporales':' o unión temporal'}${p.gc?`, ${p.gc} con contrato`:''}`});x.pts+=Math.min(p.g,40)*1.5});
+ OWN.forEach(({g,inf})=>g.m.forEach(m=>{if(m.nit===d)return;const x=cx(m.nit.length>=5?m.nit:'',m.n);x.tipos.add('soc');x.vin.push({t:`Es integrante de ${g.n}${m.p?', con'+pct(m):''}`,s:1,inf});x.pts+=60}));
  // g) unidades de trabajo legislativo: con quién trabajó, quién trabajó con el consultado y compañeros. Exige cédula y nombre
  const UTP=[],UTE=[];let utInf=false,utCo=0,utK=0;
  if(UT&&!esEmp){
@@ -584,7 +613,7 @@ async function consultar(d){
  if(!FI)errs.push('Financiadores que luego contrataron');
  Object.entries(R).forEach(([k,v])=>{if(v&&v.error)errs.push(S[k].name)});
  status('Consulta hecha a las '+new Date().toLocaleTimeString('es-CO')+' contra datos.gov.co.'+(errs.length?' Algunas fuentes no respondieron.':''));
- render({d,nombre:nombre||'Sin nombre en las fuentes',esEmp,R,ok,pep,siri,compAll,compOk,reps:[...reps.values()].sort((a,b)=>b.k-a.k),G:[...G.values()],totalG,C,PL,rec,errs,today,corto,CX,TR,ROL,DEC,APO,CAN,GAS,PROV,FF,FE,otroN,keys,FI,CG,CGL,UT,UTP,UTE,utInf,utCo,utK,AP,AH,AR,CAS,sigs:CX.filter(c=>c.sig&&c.sig.length).length});
+ render({d,nombre:nombre||'Sin nombre en las fuentes',esEmp,R,ok,pep,siri,compAll,compOk,reps:[...reps.values()].sort((a,b)=>b.k-a.k),G:[...G.values()],totalG,C,PL,rec,OWN,errs,today,corto,CX,TR,ROL,DEC,APO,CAN,GAS,PROV,FF,FE,otroN,keys,FI,CG,CGL,UT,UTP,UTE,utInf,utCo,utK,AP,AH,AR,CAS,sigs:CX.filter(c=>c.sig&&c.sig.length).length});
 }
 function siriRow(r){const ini=d10(r.fecha_efectos_juridicos);let fin='';const y=+r.duracion_anos||0,mo=+r.duracion_mes||0,da=+r.duracion_dias||0;if(ini&&(y||mo||da)){const t=new Date(ini+'T12:00:00');t.setFullYear(t.getFullYear()+y);t.setMonth(t.getMonth()+mo);t.setDate(t.getDate()+da);fin=t.toISOString().slice(0,10)}return{san:r.sanciones,ini,fin,ent:r.entidad_sancionado,cargo:r.cargo,n:[r.primer_nombre,r.segundo_nombre,r.primer_apellido,r.segundo_apellido].filter(Boolean).join(' ')}}
 
@@ -594,7 +623,9 @@ const tagR='<span class="tag r">Registro</span>',tagI='<span class="tag i">Infer
 const esEmpD=esNit;
 const lk=(doc,txt)=>doc&&doc.length>=5?`<a href="#d=${esc(doc)}" data-d="${esc(doc)}">${esc(txt||doc)}</a>`:esc(txt||'');
 let lastX=null;
-function render(X){lastX=X;X.hora=new Date();const nPub=X.C.filter(c=>c.via==='pub').length;const{d,nombre,R,ok,pep,siri,compAll,compOk,reps,G,totalG,C,PL,rec,errs,today,CX,TR,ROL,DEC,APO,CAN,GAS,PROV,FF,FE,sigs}=X;
+function render(X){lastX=X;X.hora=new Date();const nPub=X.C.filter(c=>c.via==='pub').length;const{d,nombre,R,ok,pep,siri,compAll,compOk,reps,G,totalG,C,PL,rec,OWN,errs,today,CX,TR,ROL,DEC,APO,CAN,GAS,PROV,FF,FE,sigs}=X;
+ // integrantes de un proponente plural; la clase ced deja la cédula de personas naturales fuera del PDF
+ const integ=(g,inf)=>g.m.slice().sort((a,b)=>b.p-a.p).map(x=>`${X.compOk.some(c=>c.nit===x.nit)||x.nit===d?'<b>'+esc(x.n)+'</b>':lk(x.nit,x.n)}${pct(x)}${x.nit.length>=5?(esNit(x.nit)?`<span class="mut"> · NIT ${esc(x.nit)}</span>`:`<span class="mut ced"> · Doc. ${esc(x.nit)}</span>`):''}`).join('<br>')+(inf?'<br>'+tagI:'');
  const seenM=new Set();const mult=ok('multas').filter(m=>{const k=[nn(m.numero_de_resolucion),nn(m.numero_de_contrato),m.valor_sancion].join('|');if(seenM.has(k)||norm(m.nit_entidad)===norm(m.documento_contratista))return false;seenM.add(k);return true});
  const flagged=C.filter(c=>c.why.length);const tot=C.reduce((s,c)=>s+(c.v||0),0);
  const vig=siri.filter(s=>s.fin&&s.fin>=today);
@@ -617,6 +648,7 @@ function render(X){lastX=X;X.hora=new Date();const nPub=X.C.filter(c=>c.via==='p
  if(!badges.length)badges.push('<span class="badge" style="color:var(--ok)">Sin alertas en estas fuentes</span>');
  $('#ficha').innerHTML=`<h2>${esc(nombre)}</h2><p class="mut">Documento ${esc(d)}</p><p>${badges.join('')}</p>
  <p><b>${C.length.toLocaleString('es-CO')}</b> contratos encontrados por <b>${mm(tot)}</b> con ${new Set(C.map(c=>nn(c.ent))).size} entidades, sumando contratos propios, de sociedades vinculadas y de consorcios.${nPub?` De ellos, ${nPub.toLocaleString('es-CO')} los firmó representando a una entidad pública.`:''}</p>
+ ${OWN.slice(0,3).map(o=>`<p><b>Integrantes de ${esc(o.g.n)}:</b><br>${integ(o.g,o.inf)}</p>`).join('')}
  ${pep.length?'<p><b>Cargos PEP:</b><br>'+pep.slice(0,6).map(p=>esc(p.cargo)+', '+esc(p.ent)+' ('+esc(p.ini)+' a '+esc(p.fin||'sin fecha')+')').join('<br>')+'</p>':''}
  ${X.CG?`<p><b>Congreso:</b> ${esc(cgF(X.CG))}. ${X.CG[4]&&X.CG[5]?tagR:tagI+' coincide el nombre completo; la lista de Cámara no trae cédulas.'}</p>`:''}
  ${X.UTP.length?'<p><b>Trabajó en la UTL de:</b><br>'+X.UTP.map(u=>lk(u.doc,u.n)+' ('+esc(utL(u.L))+')').join('<br>')+`<br><span class="mut">${X.utCo.toLocaleString('es-CO')} personas más pasaron por ${X.UTP.length>1?'esas UTL':'esa UTL'}${X.utK?`; con ${X.utK} hay contratos de por medio`:''}.</span></p>`:''}
@@ -661,12 +693,13 @@ function render(X){lastX=X;X.hora=new Date();const nPub=X.C.filter(c=>c.via==='p
  (ok('entc').length?h('Como entidad pública')+t('Principales contratistas de la entidad',['Contratista','Contratos','Valor','Periodo'],ok('entc').map(r=>`<tr><td>${quien(nit9(r.documento_proveedor),r.proveedor_adjudicado)}</td><td class="n">${N(r.n)}</td><td class="n">${money(+r.v)}${raro(nit9(r.documento_proveedor),+r.v,+r.n)}</td><td class="n">${per(d10(r.a),d10(r.b))}</td></tr>`),'Los 200 de mayor valor en SECOP II.')+
   t('Quién firma por la entidad',['Ordenador del gasto','Contratos','Valor','Periodo'],firman.map(r=>`<tr><td>${quien(r.x,r.n)}</td><td class="n">${N(r.c)}</td><td class="n">${money(r.v)}</td><td class="n">${per(r.a,r.b)}</td></tr>`),'Solo contratos que traen la cédula del ordenador.'):'')+
  h('Empresas, consorcios y contratos')+
- t('Sociedades y entidades que representa',['Sociedad','NIT','Vínculo','Contratos','Valor','Fuente'],compAll.map(c=>`<tr><td>${esc(c.n)}</td><td>${lk(c.nit)}</td><td>${c.ok?tagR+' figura como representante legal con su documento':c.nom?tagI+' el representante legal tiene el mismo nombre; la fuente no trae su documento':tagI+' el documento coincide, pero el representante registrado es «'+esc(c.rep)+'»'}${esGrupoN(c.n)?' <span class="tag">consorcio o UT</span>':''}${c.pub?' <span class="tag">entidad pública, no es sociedad suya</span>':''}</td><td class="n">${c.k}</td><td class="n">${money(c.v)}</td><td>${esc([...c.src].join(', '))}</td></tr>`),'Empresas en cuyos contratos el consultado aparece como representante legal, por documento o por nombre. Para buscar consorcios se usan las sociedades con documento o nombre coincidente. Un homónimo puede colarse: confirma en RUES.'+(compAll.filter(c=>(c.ok||c.nom)&&!c.pub&&!esGrupoN(c.n)).length>MAXC?' Se usaron las '+MAXC+' de mayor valor.':''))+
+ (OWN.length?t('Integrantes del proponente plural consultado',['Grupo','Tipo','Creado','Integrantes y participación','Representante'],OWN.map(({g,inf})=>`<tr><td>${esc(g.n)}</td><td>${esc(g.tipo)}</td><td class="n">${esc(g.f)}</td><td>${integ(g,inf)}</td><td>${esc(g.rep)}</td></tr>`),'Composición que el grupo registró en SECOP II.'):'')+
+ t('Sociedades y entidades que representa',['Sociedad','NIT','Vínculo','Contratos','Valor','Fuente'],compAll.map(c=>`<tr><td>${esc(c.n)}${c.g?'<div class="mem">Integrado por:<br>'+integ(c.g,c.gi)+'</div>':''}</td><td>${lk(c.nit)}</td><td>${c.ok?tagR+' figura como representante legal con su documento':c.nom?tagI+' el representante legal tiene el mismo nombre; la fuente no trae su documento':tagI+' el documento coincide, pero el representante registrado es «'+esc(c.rep)+'»'}${c.g||plural(c.n)?' <span class="tag">'+esc(c.g?c.g.tipo:'consorcio o UT')+'</span>':''}${c.pub?' <span class="tag">entidad pública, no es sociedad suya</span>':''}</td><td class="n">${c.k}</td><td class="n">${money(c.v)}</td><td>${esc([...c.src].join(', '))}</td></tr>`),'Empresas en cuyos contratos el consultado aparece como representante legal, por documento o por nombre. Para buscar consorcios se usan las sociedades con documento o nombre coincidente. Un homónimo puede colarse: confirma en RUES.'+(compAll.filter(c=>(c.ok||c.nom)&&!c.pub&&!esGrupoN(c.n)).length>MAXC?' Se usaron las '+MAXC+' de mayor valor.':''))+
  (reps.length?t('Representantes legales registrados de esta empresa',['Nombre','Documento','Contratos','Fuente'],reps.map(r=>`<tr><td>${esc(r.n)}</td><td>${lk(r.doc)}</td><td class="n">${r.k}</td><td>${esc([...r.src].join(', '))}</td></tr>`),'En SECOP I este campo a veces trae al ordenador del gasto de la entidad: confirma en RUES.'):'')+
- t('Consorcios y uniones temporales',['Grupo','Tipo','Creado','Integrantes y participación','Representante','Contratos','Valor'],GL.map(g=>`<tr><td>${esc(g.n)} ${g.inf?tagI:''}</td><td>${esc(g.tipo)}</td><td class="n">${esc(g.f)}</td><td>${g.m.map(x=>`${X.compOk.some(c=>c.nit===x.nit)||x.nit===d?'<b>'+esc(x.n)+'</b>':lk(x.nit,x.n)} ${x.p}%`).join('<br>')}</td><td>${esc(g.rep)}</td><td class="n">${g.con||''}</td><td class="n">${g.con?money(g.v):''}</td></tr>`),'Grupos donde participa el consultado o una sociedad vinculada. Los marcados como Inferencia se encontraron por el nombre del representante legal o por una sociedad vinculada solo por nombre. En negrilla, el consultado o su sociedad.')+
+ t('Consorcios y uniones temporales',['Grupo','Tipo','Creado','Integrantes y participación','Representante','Contratos','Valor'],GL.map(g=>`<tr><td>${esc(g.n)} ${g.inf?tagI:''}</td><td>${esc(g.tipo)}</td><td class="n">${esc(g.f)}</td><td>${integ(g)}</td><td>${esc(g.rep)}</td><td class="n">${g.con||''}</td><td class="n">${g.con?money(g.v):''}</td></tr>`),'Grupos donde participa el consultado o una sociedad vinculada. Los marcados como Inferencia se encontraron por el nombre del representante legal o por una sociedad vinculada solo por nombre. En negrilla, el consultado o su sociedad.')+
  t('Socios de consorcio',['Socio','Documento','Grupos compartidos','Con contrato','Valor de esos contratos','Antecedentes','Ejemplos'],PL.map(p=>`<tr class="${p.siri||p.mul?'flag':''}"><td>${esc(p.n)}</td><td>${lk(p.nit)}</td><td class="n">${p.g}</td><td class="n">${p.gc||''}</td><td class="n">${p.gc?money(p.v):''}</td><td class="al">${[p.siri?'SIRI: '+esc(p.siri[0].san||'sanción'):'',p.mul?p.mul+' multa(s) SECOP I':''].filter(Boolean).join('<br>')}</td><td class="mem">${p.names.map(esc).join('<br>')}</td></tr>`),'Los antecedentes se revisan solo para los socios que comparten 2 o más grupos (máximo 25).')+
  t('Entidades contratantes',['Entidad','Contratos','Valor','Contratación directa','Con alerta','Vía'],[...E.values()].sort((a,b)=>b.v-a.v).map(e=>`<tr class="${e.al?'flag':''}"><td>${esc(e.n)}</td><td class="n">${e.k}</td><td class="n">${money(e.v)}</td><td class="n">${e.dir||''}</td><td class="n al">${e.al||''}</td><td>${esc([...e.vias].map(v=>VN[v]).join(', '))}</td></tr>`))+
- t('Contratos',['Firma','Fuente','Vía','Entidad','Contratista y objeto','Modalidad','Valor','Alerta'],C.map(c=>`<tr class="${c.why.length?'flag':''}"><td class="n">${esc(c.f)}</td><td>${esc(c.src)}</td><td>${esc(c.vn)} ${c.inf?tagI:''}</td><td>${esc(c.ent)}</td><td>${esc(c.firm)}${c.url?` · <a href="${esc(c.url)}" target="_blank" rel="noopener">expediente</a>`:''}<div class="mut">${esc(String(c.obj||'').slice(0,140))}</div></td><td>${esc(c.mod)}</td><td class="n">${money(c.v)}</td><td class="al">${c.why.map(esc).join('<br>')}</td></tr>`),'En consorcios y uniones temporales el valor es el total del contrato, no la parte del integrante.',C.length<=60)+
+ t('Contratos',['Firma','Fuente','Vía','Entidad','Contratista y objeto','Modalidad','Valor','Alerta'],C.map(c=>`<tr class="${c.why.length?'flag':''}"><td class="n">${esc(c.f)}</td><td>${esc(c.src)}</td><td>${esc(c.vn)} ${c.inf?tagI:''}</td><td>${esc(c.ent)}</td><td>${esc(c.firm)}${c.url?` · <a href="${esc(c.url)}" target="_blank" rel="noopener">expediente</a>`:''}<div class="mut">${esc(String(c.obj||'').slice(0,140))}</div>${c.g?`<div class="mem"><b>${esc(c.g.tipo)} · integrado por:</b><br>${integ(c.g,c.gi)}</div>`:c.sg?`<div class="mem">${c.sg}</div>`:''}</td><td>${esc(c.mod)}</td><td class="n">${money(c.v)}</td><td class="al">${c.why.map(esc).join('<br>')}</td></tr>`),'En consorcios, uniones temporales y promesas de sociedad futura se indican sus integrantes y la participación que registraron en SECOP II. El valor es el total del contrato, no la parte de cada integrante. SECOP I no publica integrantes: solo se muestran si el mismo grupo está en SECOP II.',C.length<=60)+
  t('Multas y sanciones SECOP I',['Firmeza','Entidad','Resolución','Contrato','Valor'],mult.map(m=>`<tr><td class="n">${esc(d10(m.fecha_de_firmeza))}</td><td>${esc(m.nombre_entidad)}</td><td>${esc(m.numero_de_resolucion)}</td><td>${esc(m.numero_de_contrato)}</td><td class="n">${money(+m.valor_sancion)}</td></tr>`))+
  t('Tienda Virtual del Estado',['Fecha','Entidad','Proveedor','Total','Estado'],ok('tvec').map(o=>`<tr><td class="n">${esc(d10(o.fecha))}</td><td>${esc(o.entidad)}</td><td>${esc(o.proveedor)}</td><td class="n">${money(+o.total)}</td><td>${esc(o.estado)}</td></tr>`),'',false)+tail;
  pintaCX();
@@ -691,7 +724,7 @@ document.body.addEventListener('click',e=>{
  if(e.target.id==='csvx'&&lastX){csvCX();return}
  if(e.target.id==='pdf'&&lastX){bajarPDF(e.target);return}
  if(e.target.id==='csv'&&lastX){const q=v=>'"'+String(v??'').replace(/"/g,'""').replace(/\s+/g,' ')+'"';
-  const rows=[['firma','fuente','via','inferencia','entidad','contratista','nit_contratista','modalidad','tipo','valor','ordenador','supervisor','objeto','alerta','expediente'].join(';')].concat(lastX.C.map(c=>[c.f,c.src,c.vn,c.inf?'si':'no',c.ent,c.firm,c.nit,c.mod,c.tipo,Math.round(c.v||0),c.ord,c.sup,c.obj,c.why.join(' | '),c.url].map(q).join(';')));
+  const rows=[['firma','fuente','via','inferencia','entidad','contratista','nit_contratista','modalidad','tipo','valor','ordenador','supervisor','objeto','alerta','expediente','tipo_proponente_plural','integrantes','integrantes_inferencia'].join(';')].concat(lastX.C.map(c=>[c.f,c.src,c.vn,c.inf?'si':'no',c.ent,c.firm,c.nit,c.mod,c.tipo,Math.round(c.v||0),c.ord,c.sup,c.obj,c.why.join(' | '),c.url,c.g?c.g.tipo:'',c.g?intTxt(c.g):c.sg||'',c.g?(c.gi?'si':'no'):''].map(q).join(';')));
   const u=URL.createObjectURL(new Blob(['﻿'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}));const l=document.createElement('a');l.href=u;l.download='contratos_'+lastX.d+'.csv';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
 });
 
@@ -701,7 +734,7 @@ function netSVG(X,W,H){
  const cx=W/2,cy=H/2,R1=Math.min(W,H)*0.23,R2=Math.min(W,H)*0.42;const sm=W<520;
  const lbl=(x,y,t,col)=>{const tx=String(t||'').slice(0,sm?14:26);const anc=x<cx-10?'end':x>cx+10?'start':'middle';const dx=anc==='end'?-9:anc==='start'?9:0;const dy=anc==='middle'?(y<cy?-11:19):4;return `<text x="${x+dx}" y="${y+dy}" text-anchor="${anc}" font-size="12" fill="${col||'currentColor'}">${esc(tx)}</text>`};
  const fu=X.CX.filter(c=>c.tipos.has('fun')||c.tipos.has('con')||c.tipos.has('cam')||c.ul).slice(0,sm?5:8);const lim=sm?3:5;
- const inner=[...X.compOk.slice(0,lim).map(c=>({k:'c',n:c.n})),...X.rec.slice(0,lim).map(p=>({k:'p',n:p.n,al:p.siri||p.mul,w:p.g})),...fu.map(c=>({k:c.ul&&!c.k?'u':c.tipos.has('cam')&&!c.k?'e':'f',n:c.n,al:c.inv||c.camp,w:c.k}))];
+ const inner=[...X.compOk.slice(0,lim).map(c=>({k:'c',n:c.n})),...[...X.OWN.flatMap(o=>o.g.m).filter(m=>m.nit!==X.d).map(m=>({n:m.n,g:1})),...X.rec].slice(0,X.OWN.length?8:lim).map(p=>({k:'p',n:p.n,al:p.siri||p.mul,w:p.g})),...fu.map(c=>({k:c.ul&&!c.k?'u':c.tipos.has('cam')&&!c.k?'e':'f',n:c.n,al:c.inv||c.camp,w:c.k}))];
  const E=new Map();X.C.forEach(c=>{const k=nn(c.ent);const e=E.get(k)||{n:c.ent,v:0,al:false};e.v+=c.v||0;e.al=e.al||c.why.length>0;E.set(k,e)});
  const el=[...E.values()].sort((a,b)=>b.v-a.v).slice(0,sm?8:14);
  let lines='',nodes='';
