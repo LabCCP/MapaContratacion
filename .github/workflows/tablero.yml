@@ -1,0 +1,31 @@
+# Rehace cada día el resumen de todos los años del tablero y lo deja en la rama datos-tablero,
+# de donde lo lee index.html. Esa rama guarda un solo commit, para no engordar el repositorio.
+name: Resumen del tablero
+on:
+  schedule:
+    - cron: '47 16 * * *'   # 11:47 a. m. en Colombia, cuando datos.gov.co ya cargó el día
+    - cron: '47 23 * * *'   # 6:47 p. m., por si la fuente cargó tarde o falló la primera
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tablero/**', '.github/workflows/tablero.yml']
+permissions:
+  contents: write
+concurrency:
+  group: tablero
+jobs:
+  generar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Armar el resumen
+        run: python3 tablero/generar.py /tmp/tablero.json
+      - name: Publicar los datos
+        run: |
+          mkdir /tmp/rama && cp /tmp/tablero.json /tmp/rama/ && cd /tmp/rama
+          git init -q -b datos-tablero
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add tablero.json && git commit -qm "Resumen del $(TZ=America/Bogota date +%F)"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" datos-tablero
