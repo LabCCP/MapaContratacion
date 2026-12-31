@@ -1,5 +1,5 @@
 # Rehace cada día el resumen de todos los años del tablero y lo deja en la rama datos-tablero,
-# de donde lo lee index.html. Esa rama guarda un solo commit, para no engordar el repositorio.
+# de donde lo lee secop2.html. Esa rama guarda un solo commit, para no engordar el repositorio.
 name: Resumen del tablero
 on:
   schedule:

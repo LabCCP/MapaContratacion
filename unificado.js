@@ -225,12 +225,11 @@ dash.draw('g_ano', (box) => {
   box.append(tip);
 });
 
-// ---- tablas de limpieza
+// ---- contratos más grandes
 const tabla = (name, src, celdas) => dash.draw(name, (tb) => {
   const g = dash.data(src); tb.replaceChildren(); if (g.status !== 'ok') return;
   g.data.forEach((r) => { const tr = el('tr'); celdas(r).forEach(([t, n]) => tr.append(el('td', n ? 'num' : '', t))); tr.dataset.key = r.motivo ?? r.id; tb.append(tr); });
 });
-tabla('tb_lim', 'limpieza', (r) => [[r.motivo], [nf(+r.registros), 1], [pesos(+r.valor_registrado), 1], [pesos(+r.valor_sumado), 1]]);
 tabla('tb_gra', 'grandes', (r) => [[r.fecha], [r.entidad], [r.contratista], [r.plataforma], [pesos(+r.valor), 1]]);
 
 }
