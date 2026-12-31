@@ -1,4 +1,4 @@
-"""Genera tablero.json: el resumen de todos los años de SECOP II que usa index.html.
+"""Genera tablero.json: el resumen de todos los años de SECOP II que usa secop2.html.
 
 Uso: python3 generar.py SALIDA.json   (solo biblioteca estándar; corre a diario en .github/workflows/tablero.yml)
 
@@ -97,7 +97,7 @@ def firma(y): return f"fecha_de_firma between '{y}-01-01T00:00:00' and '{y}-12-3
 
 
 SUMA = f"count(*) as n,sum(valor_del_contrato) as v,sum(case({DIRECTA},1,true,0)) as nd,sum(case({DIRECTA},valor_del_contrato,true,0)) as vd"
-PUB = re.compile(re.search(r'^const PUB=/(.+)/;$', open(f'{RAIZ}/index.html', encoding='utf-8').read(), re.M)[1])   # la misma lista de empresas públicas de la página
+PUB = re.compile(re.search(r'^const PUB=/(.+)/;$', open(f'{RAIZ}/secop2.html', encoding='utf-8').read(), re.M)[1])   # la misma lista de empresas públicas de la página
 num = lambda x: int(round(float(x or 0)))
 
 
