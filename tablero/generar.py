@@ -17,7 +17,7 @@ RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOST, C2 = 'www.datos.gov.co', 'jbjy-vk9h'
 HOY = (datetime.now(timezone.utc) - timedelta(hours=5)).date()
 Y0 = 2015                                   # primer año con contratos firmados en SECOP II
-ANOS = list(range(Y0, HOY.year + 1))
+TODOS = list(range(Y0, HOY.year + 1))
 TOPE = 'valor_del_contrato < 1000000000000'  # mismo corte del tablero: de 1 billón en adelante casi siempre es error de digitación
 DIRECTA = "modalidad_de_contratacion like 'Contrataci_n _irecta%'"   # la fuente escribe «Contratación directa» y «Contratación Directa (con ofertas)»
 T0 = time.time()
@@ -111,7 +111,7 @@ def por_ano(y):
         tot = soda(C2, select=SUMA, where=w)[0]
         # control: las tres tablas y el total deben sumar lo mismo (la fuente se recarga una vez al día y puede cambiar a mitad)
         n = {sum(int(r['n']) for r in t) for t in (ent, mes, mod)} | {int(tot['n'])}
-        v = [sum(float(r.get('v') or 0) for r in t) for t in (ent, mes, mod)] + [float(tot['v'])]
+        v = [sum(float(r.get('v') or 0) for r in t) for t in (ent, mes, mod)] + [float(tot.get('v') or 0)]
         if len(n) == 1 and max(v) - min(v) <= 1e-6 * max(v):
             log(y, 'contratos', tot['n']); return ent, mes, mod, adi, tot
         log(y, 'no cuadra, se repite', n, v)
@@ -125,12 +125,17 @@ def listas(w):
     par = soda(C2, select='n_mero_de_documento_ordenador_del_gasto as od,nombre_ordenador_del_gasto as o,documento_proveedor as d,proveedor_adjudicado as p,nombre_entidad as e,count(*) as n,sum(valor_del_contrato) as v',
                where=w + " and n_mero_de_documento_ordenador_del_gasto not in('No definido','','-')", group='od,o,d,p,e', having='count(*)>=3', order='n DESC,v DESC', limit=200)
     dig = lambda s: re.sub(r'\D', '', str(s or '')).lstrip('0')
-    return dict(prov=[[dig(r['documento_proveedor']), r['proveedor_adjudicado'], int(r['ne']), int(r['n']), num(r['v'])] for r in prov if not PUB.search(nn(r['proveedor_adjudicado']))][:15],
-                par=[[dig(r['od']), r.get('o', ''), dig(r['d']), r['p'], r['e'], int(r['n']), num(r['v'])] for r in par if not PUB.search(nn(r['p'])) and len(dig(r['od'])) >= 5][:15])
+    return dict(prov=[[dig(r['documento_proveedor']), r['proveedor_adjudicado'], int(r['ne']), int(r['n']), num(r.get('v'))] for r in prov if not PUB.search(nn(r['proveedor_adjudicado']))][:15],
+                par=[[dig(r['od']), r.get('o', ''), dig(r['d']), r['p'], r['e'], int(r['n']), num(r.get('v'))] for r in par if not PUB.search(nn(r['p'])) and len(dig(r['od'])) >= 5][:15])
 
 
 def main(salida):
-    with ThreadPoolExecutor(3) as ex: datos = dict(zip(ANOS, ex.map(por_ano, ANOS)))
+    with ThreadPoolExecutor(3) as ex: datos = dict(zip(TODOS, ex.map(por_ano, TODOS)))
+    # en los primeros días de enero el año nuevo aún no trae contratos: entra solo cuando aparezca el primero
+    ANOS = [y for y in TODOS if int(datos[y][4]['n'])]
+    faltan = set(TODOS) - set(ANOS)
+    if faltan - ({HOY.year} if HOY.month == 1 else set()): raise SystemExit(f'Años sin contratos: {sorted(faltan)}. No se publica')
+    if faltan: log('todavía sin contratos', sorted(faltan))
     dep = sorted({r['departamento'] for t in datos.values() for r in t[1]}); mods = sorted({r['t'] for t in datos.values() for r in t[2]})
     di, ti = {d: i for i, d in enumerate(dep)}, {t: i for i, t in enumerate(mods)}
     dir_ = [i for i, t in enumerate(mods) if re.match('Contrataci.n [Dd]irecta', t)]
@@ -149,7 +154,7 @@ def main(salida):
             e = E.setdefault(r['codigo_entidad'], dict(nom=defaultdict(Counter), nit=Counter(), lug=Counter(), a=defaultdict(lambda: [0, 0, 0.0, 0.0])))
             n = int(r['n']); d = di[r['departamento']]
             e['nom'][k][r['nombre_entidad']] += n; e['nit'][nit(r['nit_entidad'])] += n; e['lug'][(d, r.get('ciudad', ''))] += n
-            a = e['a'][(k, d)]; a[0] += n; a[1] += int(r['nd']); a[2] += float(r['v']); a[3] += float(r['vd'] or 0)
+            a = e['a'][(k, d)]; a[0] += n; a[1] += int(r['nd']); a[2] += float(r.get('v') or 0); a[3] += float(r.get('vd') or 0)
     ents, grupos = [], defaultdict(list)
     for cod, e in E.items():
         nombre = limpio(e['nom'][max(e['nom'])].most_common(1)[0][0]); t = e['nit'].most_common(1)[0][0]
@@ -164,9 +169,9 @@ def main(salida):
         x = ({ALIAS[t]} if t in ALIAS else set()) | (ofi[t] if len(ofi[t]) <= 2 else set())
         if x: alias[t] = ' '.join(sorted(x))
     out = dict(gen=datetime.now(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), y=ANOS, dep=dep, mod=mods, dir=dir_,
-               tot=[[int(datos[y][4]['n']), num(datos[y][4]['v']), int(datos[y][4]['nd']), num(datos[y][4]['vd'])] for y in ANOS],
-               mes=[[k, di[r['departamento']], int(r['m'][5:7]), int(r['n']), num(r['v'])] for k, y in enumerate(ANOS) for r in datos[y][1]],
-               tip=[[k, di[r['departamento']], ti[r['t']], int(r['n']), num(r['v'])] for k, y in enumerate(ANOS) for r in datos[y][2]],
+               tot=[[int(datos[y][4]['n']), num(datos[y][4].get('v')), int(datos[y][4]['nd']), num(datos[y][4].get('vd'))] for y in ANOS],
+               mes=[[k, di[r['departamento']], int(r['m'][5:7]), int(r['n']), num(r.get('v'))] for k, y in enumerate(ANOS) for r in datos[y][1]],
+               tip=[[k, di[r['departamento']], ti[r['t']], int(r['n']), num(r.get('v'))] for k, y in enumerate(ANOS) for r in datos[y][2]],
                adi=[[k, di[r['departamento']], int(r['n'])] for k, y in enumerate(ANOS) for r in datos[y][3]],
                ent=ents, gru={t: GRUPOS.get(t, '') for t, L in grupos.items() if len(L) > 1}, ali=alias, lis=lis)
     if len(ents) < 5000 or sum(t[0] for t in out['tot']) < 5_500_000: raise SystemExit('Muy pocos datos: no se publica')
